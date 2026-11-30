@@ -1,0 +1,570 @@
+{
+  "date": "2026-11-30",
+  "timezone": "Africa/Kampala",
+  "sourceCommit": "243267e3334e0320aa9b47788cef37db7e2205fd",
+  "nativeAcceptance": false,
+  "live": [
+    {
+      "name": "All-US",
+      "error": "YouTube browse request failed (HTTP 400, client WEB).",
+      "ms": 960
+    },
+    {
+      "name": "Gaming",
+      "count": 20,
+      "ms": 1350
+    },
+    {
+      "name": "comments-page1-and-page2",
+      "count": 20,
+      "total": 113,
+      "disabled": false,
+      "next": true,
+      "page2": 20,
+      "page2next": true,
+      "ms": 2352
+    },
+    {
+      "name": "Music",
+      "count": 19,
+      "ms": 2689
+    },
+    {
+      "name": "playback-M7lc1UVf-VE",
+      "title": "YouTube Developers Live: Embedded Web Player Customization",
+      "live": true,
+      "related": 0,
+      "types": {
+        "progressive": 1,
+        "adaptive-video": 16,
+        "audio": 12
+      },
+      "chosen": {
+        "type": "progressive",
+        "quality": "360p",
+        "http": 206,
+        "mime": "video/mp4",
+        "range": "bytes 0-1023/43776160",
+        "bytes": 1024,
+        "first16": "00000018667479706d70343200000000"
+      },
+      "ms": 3727
+    },
+    {
+      "name": "playback-mAM5MpFBTu8",
+      "title": "I made a USB GPU for 20\u00a2",
+      "live": false,
+      "related": 0,
+      "types": {
+        "progressive": 1,
+        "adaptive-video": 31,
+        "audio": 132
+      },
+      "chosen": {
+        "type": "progressive",
+        "quality": "360p",
+        "http": 206,
+        "mime": "video/mp4",
+        "range": "bytes 0-1023/48456415",
+        "bytes": 1024,
+        "first16": "00000018667479706d70343200000000"
+      },
+      "ms": 2502
+    },
+    {
+      "name": "playback-jfKfPfyJRdk",
+      "error": "Client WEB returned unplayable data (UNPLAYABLE): This live stream recording is not available.",
+      "ms": 1144
+    },
+    {
+      "name": "download-video",
+      "extension": "mp4",
+      "selectedMime": "video/mp4",
+      "http": 206,
+      "mime": "video/mp4",
+      "range": "bytes 0-1023/43776160",
+      "bytes": 1024,
+      "first16": "00000018667479706d70343200000000",
+      "ms": 1782
+    },
+    {
+      "name": "download-audio",
+      "extension": "m4a",
+      "selectedMime": "audio/mp4",
+      "http": 206,
+      "mime": "audio/mp4",
+      "range": "bytes 0-1023/8195051",
+      "bytes": 1024,
+      "first16": "00000018667479706461736800000000",
+      "ms": 2013
+    }
+  ],
+  "homeMessages": [
+    {
+      "title": "Try searching to get started",
+      "subtitle": "Start watching videos to help us build a feed of videos you'll love."
+    }
+  ],
+  "actualLive": [
+    {
+      "currentLiveSearch": [
+        {
+          "id": "-7C4CCoknUI",
+          "title": "DUTERTE SA ICC: Day 1 of Ex-Pres. Rodrigo Duterte's Trial | ABS-CBN News Special Coverage (Nov. 30)"
+        },
+        {
+          "id": "83-aGMaYkxY",
+          "title": "LIVE - Ex-Pres. Rodrigo Duterte faces ICC trial - DAY 1 (Nov. 30, 2026) | GMA News Special Coverage"
+        },
+        {
+          "id": "0vNukUbpBbU",
+          "title": "LIVE: NBC News NOW"
+        }
+      ]
+    },
+    {
+      "livePlayer": {
+        "id": "-7C4CCoknUI",
+        "status": "OK",
+        "isLiveContent": true,
+        "hls": false,
+        "sabr": true
+      }
+    },
+    {
+      "liveResolution": {
+        "id": "-7C4CCoknUI",
+        "title": "DUTERTE SA ICC: Day 1 of Ex-Pres. Rodrigo Duterte's Trial | ABS-CBN News Special Coverage (Nov. 30)",
+        "live": true,
+        "types": [
+          "hls",
+          "adaptive-video",
+          "adaptive-video",
+          "adaptive-video",
+          "adaptive-video",
+          "adaptive-video",
+          "adaptive-video",
+          "adaptive-video",
+          "adaptive-video",
+          "adaptive-video",
+          "adaptive-video",
+          "adaptive-video",
+          "adaptive-video",
+          "audio",
+          "audio"
+        ]
+      }
+    }
+  ],
+  "liveManifest": {
+    "id": "-7C4CCoknUI",
+    "status": 200,
+    "manifestHeader": true,
+    "variants": 6,
+    "audioGroups": 0
+  },
+  "fullTransfer": [
+    {
+      "purpose": "download-audio",
+      "error": "Unexpected full response 403",
+      "ms": 2668
+    },
+    {
+      "purpose": "download-video",
+      "http": 200,
+      "expected": 43776160,
+      "bytes": 43776160,
+      "mime": "video/mp4",
+      "sha256": "0ce737f46cd5dbd70efc255174d29c4a55f009770fb2ca5e547920a6d864d73b",
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 640,
+            "height": 360
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 2
+          }
+        ],
+        "format": {
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "duration": "1343.692336"
+        }
+      },
+      "ms": 12787
+    }
+  ],
+  "audioRanges": [
+    {
+      "range": null,
+      "http": 403,
+      "bytes": 0,
+      "mime": "text/plain",
+      "contentRange": null,
+      "expected": "8195051",
+      "format": "139",
+      "ms": 55
+    },
+    {
+      "range": "bytes=0-1023",
+      "http": 206,
+      "bytes": 1024,
+      "mime": "audio/mp4",
+      "contentRange": "bytes 0-1023/8195051",
+      "expected": "8195051",
+      "format": "139",
+      "ms": 69
+    },
+    {
+      "range": "bytes=0-",
+      "http": 403,
+      "bytes": 0,
+      "mime": "text/plain",
+      "contentRange": null,
+      "expected": "8195051",
+      "format": "139",
+      "ms": 54
+    },
+    {
+      "range": null,
+      "http": 403,
+      "bytes": 0,
+      "mime": "text/plain",
+      "contentRange": null,
+      "expected": "8195051",
+      "format": "139",
+      "ms": 108
+    }
+  ],
+  "audioFiniteRanges": [
+    {
+      "range": "bytes=0-8195050",
+      "http": 403,
+      "bytes": 0,
+      "mime": "text/plain",
+      "contentRange": null,
+      "expected": "8195051",
+      "format": "139",
+      "ms": 61
+    },
+    {
+      "range": "bytes=0-1048575",
+      "http": 403,
+      "bytes": 0,
+      "mime": "text/plain",
+      "contentRange": null,
+      "expected": "8195051",
+      "format": "139",
+      "ms": 60
+    },
+    {
+      "range": "bytes=1048576-2097151",
+      "http": 403,
+      "bytes": 0,
+      "mime": "text/plain",
+      "contentRange": null,
+      "expected": "8195051",
+      "format": "139",
+      "ms": 74
+    }
+  ],
+  "audioClients": [
+    {
+      "client": "IOS",
+      "format": "139",
+      "bitrate": 51175,
+      "sampleRate": 22050,
+      "http": 403,
+      "bytes": 0,
+      "expected": "8195051",
+      "ms": 88
+    },
+    {
+      "client": "IOS",
+      "format": "139",
+      "bitrate": 51178,
+      "sampleRate": 22050,
+      "http": 403,
+      "bytes": 0,
+      "expected": "8195011",
+      "ms": 70
+    },
+    {
+      "client": "ANDROID",
+      "format": "139",
+      "bitrate": 51175,
+      "sampleRate": 22050,
+      "http": 403,
+      "bytes": 0,
+      "expected": "8195051",
+      "ms": 71
+    },
+    {
+      "client": "ANDROID",
+      "format": "139",
+      "bitrate": 51178,
+      "sampleRate": 22050,
+      "http": 403,
+      "bytes": 0,
+      "expected": "8195011",
+      "ms": 80
+    }
+  ],
+  "audio140": [
+    {
+      "client": "IOS",
+      "format": "140",
+      "bitrate": 131574,
+      "sampleRate": 44100,
+      "http": 403,
+      "bytes": 0,
+      "expected": "21746964",
+      "ms": 52
+    },
+    {
+      "client": "ANDROID",
+      "format": "140",
+      "bitrate": 131574,
+      "sampleRate": 44100,
+      "http": 403,
+      "bytes": 0,
+      "expected": "21746964",
+      "ms": 50
+    }
+  ],
+  "controlledLifecycle": [
+    {
+      "name": "delete_new_transfer_race",
+      "lockReleasedWhileDeletePending": false,
+      "replacementBlockedWhileDeletePending": true,
+      "newTransferReportedComplete": false,
+      "newFileBeforeOldDeletion": false,
+      "newFileAfterOldDeletion": false
+    },
+    {
+      "name": "replacement_record_lost",
+      "recordsAfterOldRemoval": 0
+    },
+    {
+      "name": "reset_concurrent_asset",
+      "recordsAfterReset": 0,
+      "newFileIncludedInDeletion": false
+    },
+    {
+      "name": "wrong_response_mime",
+      "destination": "fixture.mp4",
+      "actualResponseMime": "audio/webm",
+      "completed": 0,
+      "errors": [
+        "The server returned audio/webm instead of video/mp4."
+      ]
+    },
+    {
+      "name": "invalid_hydration_completion",
+      "status": "failed",
+      "uri": null,
+      "progress": 0
+    },
+    {
+      "name": "resume_200_appended_prefix",
+      "freshRetryStarted": true,
+      "fullSizeOriginallyUnknown": true,
+      "headerResponseBytes": 20,
+      "assembledFileBytes": 20,
+      "reportedComplete": 1
+    },
+    {
+      "name": "completed_during_lookup",
+      "newTransferStartedDespiteCurrentCompletedRecord": true,
+      "recordsQueued": 1
+    },
+    {
+      "name": "stale_completed_record_blocks_retry",
+      "transfers": 0,
+      "lastMessage": "This format is already saved. Open it from your Library."
+    },
+    {
+      "name": "offline_network_fallback",
+      "networkRequestsOnOfflineLaunch": 1,
+      "sourceAfterLocalFailure": "https://example.com/video.mp4"
+    },
+    {
+      "name": "pre_ready_time_update_erases_resume",
+      "expectedPosition": 37,
+      "actualPosition": 37,
+      "playing": true
+    }
+  ],
+  "controlledCore": [
+    {
+      "name": "expired_playback_source",
+      "expiredSourcePassedToNativePlayer": true
+    },
+    {
+      "name": "audio_only_playback",
+      "sourcePassedToNativePlayer": null
+    },
+    {
+      "name": "unrecognized_search_schema",
+      "returnedAsSuccessfulEmpty": true
+    },
+    {
+      "name": "related_metadata_blocks_ready_media",
+      "nextStarted": true,
+      "playbackResolutionPendingUntilRelatedReturns": true
+    },
+    {
+      "name": "archived_live_and_captions",
+      "archivedVideoReportedLive": true,
+      "captionsExposed": false,
+      "unreadableRelatedReturnedAsSuccessfulEmpty": true
+    }
+  ],
+  "snaptube": {
+    "sha256": "9bea5dfcdeaca911798fcea55705c9efdef5d236cbab0d26ea6a760e05d72f12",
+    "bytes": 31226923,
+    "dexClasses": 51127,
+    "selectedDefinedClasses": [
+      "Lcom/snaptube/extractor/pluginlib/PluginProvider;",
+      "Lcom/snaptube/extractor/pluginlib/datasource/impl/SabrPlaybackDataSource$SabrPlaybackTerminalException;",
+      "Lcom/snaptube/extractor/pluginlib/datasource/impl/SabrPlaybackDataSource$a;",
+      "Lcom/snaptube/extractor/pluginlib/datasource/impl/SabrPlaybackDataSource$b;",
+      "Lcom/snaptube/extractor/pluginlib/datasource/impl/SabrPlaybackDataSource$c;",
+      "Lcom/snaptube/extractor/pluginlib/youtube/potoken/BaseJsPatchPoTokenWebView$1;",
+      "Lcom/snaptube/extractor/pluginlib/youtube/potoken/BaseJsPatchPoTokenWebView$a;",
+      "Lcom/snaptube/extractor/pluginlib/youtube/potoken/BaseJsPatchPoTokenWebView$b;",
+      "Lcom/snaptube/extractor/pluginlib/youtube/potoken/BaseJsPatchPoTokenWebView$c;",
+      "Lcom/snaptube/extractor/pluginlib/youtube/potoken/PoTokenWebView$1;",
+      "Lcom/snaptube/extractor/pluginlib/youtube/potoken/PoTokenWebView$a;",
+      "Lcom/snaptube/extractor/pluginlib/youtube/ump/UmpRequestHelper$FollowUpAction;",
+      "Lcom/snaptube/extractor/pluginlib/youtube/ump/UmpRequestHelper$a;",
+      "Lcom/snaptube/extractor/pluginlib/youtube/ump/UmpRequestHelper$b;",
+      "Lcom/snaptube/premium/files/DownloadTaskRepository$a;",
+      "Lcom/snaptube/premium/files/DownloadTaskRepository;",
+      "Lcom/snaptube/premium/localplay/download/BackgroundDownloadService$a;",
+      "Lcom/snaptube/extractor/pluginlib/PluginProvider$a;",
+      "Lcom/snaptube/extractor/pluginlib/VideoAudioMuxImpl;",
+      "Lcom/snaptube/extractor/pluginlib/datasource/impl/SabrPlaybackDataSource;",
+      "Lcom/snaptube/extractor/pluginlib/youtube/potoken/BaseJsPatchPoTokenWebView;",
+      "Lcom/snaptube/extractor/pluginlib/youtube/potoken/BotGuardPoTokenProvider$a;",
+      "Lcom/snaptube/extractor/pluginlib/youtube/potoken/BotGuardPoTokenProvider;",
+      "Lcom/snaptube/extractor/pluginlib/youtube/potoken/PoTokenWebView;",
+      "Lcom/snaptube/extractor/pluginlib/youtube/ump/UmpRequestHelper;",
+      "Lcom/snaptube/premium/localplay/download/BackgroundDownloadService$b;",
+      "Lcom/snaptube/premium/localplay/download/BackgroundDownloadService;",
+      "Lcom/snaptube/premium/files/DownloadTaskRepository$getDownloadingTasksFlow$1;",
+      "Lcom/snaptube/extractor/pluginlib/youtube/potoken/BotGuardPoTokenProvider$breaker$1;",
+      "Lcom/snaptube/taskManager/CombinTask$a;",
+      "Lcom/snaptube/taskManager/CombinTask;",
+      "Lcom/snaptube/taskManager/FfmpegTaskScheduler$Status;",
+      "Lcom/snaptube/taskManager/FfmpegTaskScheduler$TaskType;",
+      "Lcom/snaptube/taskManager/FfmpegTaskScheduler$c;",
+      "Lcom/snaptube/taskManager/FfmpegTaskScheduler$d$a;",
+      "Lcom/snaptube/taskManager/FfmpegTaskScheduler$d;",
+      "Lcom/snaptube/taskManager/FfmpegTaskScheduler$e;",
+      "Lcom/snaptube/taskManager/FfmpegTaskScheduler$f;",
+      "Lcom/snaptube/taskManager/FfmpegTaskScheduler;",
+      "Lcom/snaptube/taskManager/M4a2Mp3Task$a;",
+      "Lcom/snaptube/taskManager/M4a2Mp3Task;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$a;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$b;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$c;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$d;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$e;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$f;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$g$a$a;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$g$a;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$g;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$h;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$i;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$j;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$k;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$l;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$m;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$n;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$o;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$p;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils;",
+      "Lcom/wandoujia/download/rpc/SingleThreadBlockDownloadTask$NetworkType;",
+      "Lcom/wandoujia/download/rpc/SingleThreadBlockDownloadTask$RetryDownloadException;",
+      "Lcom/wandoujia/download/rpc/SingleThreadBlockDownloadTask$StopDownloadException;",
+      "Lcom/wandoujia/download/rpc/SingleThreadBlockDownloadTask$a;",
+      "Lcom/wandoujia/download/rpc/SingleThreadBlockDownloadTask$b;",
+      "Lcom/wandoujia/download/rpc/SingleThreadBlockDownloadTask$c;",
+      "Lcom/snaptube/taskManager/FfmpegTaskScheduler$a;",
+      "Lcom/snaptube/taskManager/FfmpegTaskScheduler$b;",
+      "Lcom/snaptube/taskManager/provider/TaskInfoDBUtils$14;",
+      "Lcom/wandoujia/download/rpc/SingleThreadBlockDownloadTask;"
+    ],
+    "nativeLibraries": [
+      "lib/arm64-v8a/libmp3cvt.so",
+      "lib/arm64-v8a/libvideo_v1.so",
+      "lib/armeabi-v7a/libmp3cvt.so",
+      "lib/armeabi-v7a/libvideo_v1.so",
+      "lib/armeabi-v7a/libvideo_v1_v7a.so"
+    ],
+    "version": "7.69.1.76970401",
+    "package": "com.snaptube.premium",
+    "signerCertificateSha256": "1bb6854e6a5dac4c08afde8167ac513bc994d9e7775a795c8b882fded334fe9e",
+    "runtimeTested": false,
+    "provenance": "https://www.snaptubead.com/"
+  },
+  "ci": {
+    "runId": 46404979137,
+    "sourceCommit": "243267e3334e0320aa9b47788cef37db7e2205fd",
+    "typecheckWorkspace": "success",
+    "webExport": "success",
+    "debugApk": "success",
+    "releaseApk": "success",
+    "releaseSigning": "release-key",
+    "installable": true,
+    "releaseArtifactId": 15374141220,
+    "releaseCertificateSha256": "72e2ca470b55cfc0f80570e64e82ea5de550e602c637179b712dad3db4a957b6",
+    "advisory": {
+      "candidatePasses": 1,
+      "cases": 15,
+      "percent": 6.7,
+      "exitCode": 1,
+      "criteriaMet": false,
+      "jobConclusion": "success",
+      "reason": "continue-on-error",
+      "productionResolver": false,
+      "nativeAcceptance": false
+    }
+  },
+  "upstream": {
+    "libreTube": {
+      "stable": "v32.1",
+      "stablePublishedAt": "2026-08-20T20:14:35Z",
+      "nightlyName": "LibreTube Nightly 29-11-2026",
+      "nightlyUpdatedAt": "2026-11-29T16:30:53Z",
+      "sourceTree": "21f35280164c16801e3191e4915ee1b544006c2f",
+      "newPipeExtractorPin": "894ae97",
+      "media3": "1.9.2",
+      "issuesRechecked": [
+        8943,
+        8904,
+        8941,
+        8936
+      ],
+      "runtimeTested": false
+    },
+    "newPipe": {
+      "latestRelease": "v0.29.3",
+      "publishedAt": "2026-11-10T09:52:10Z",
+      "runtimeTested": false
+    },
+    "tubular": {
+      "latestRelease": "v0.28.4",
+      "publishedAt": "2026-03-09T06:32:59Z",
+      "runtimeTested": false
+    }
+  }
+}
