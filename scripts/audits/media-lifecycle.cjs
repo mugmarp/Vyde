@@ -52,14 +52,15 @@ const record = (name, data) => {
   const removal = f.manager.deleteDownload("fixture.mp4");
   await entered.promise;
   const lockReleased = !f.manager.isActive("fixture.mp4");
-  await f.start();
-  f.transfers[1].complete();
-  await drain();
+  let replacementBlocked = false;
+  try { await f.start(); } catch { replacementBlocked = true; }
+  if (!replacementBlocked) { f.transfers[1].complete(); await drain(); }
   const fileBefore = f.files.has(f.manager.localUri("fixture.mp4"));
   gate.resolve();
   await removal;
   record("delete_new_transfer_race", {
     lockReleasedWhileDeletePending: lockReleased,
+    replacementBlockedWhileDeletePending: replacementBlocked,
     newTransferReportedComplete: f.completions.length === 1,
     newFileBeforeOldDeletion: fileBefore,
     newFileAfterOldDeletion: f.files.has(f.manager.localUri("fixture.mp4")),
@@ -123,7 +124,7 @@ const record = (name, data) => {
   });
   // Current finish checks reject error documents, but not response container disagreement.
   const b = downloadFixture();
-  await b.start({ expectedBytes: 20 });
+  await b.start({ expectedBytes: 20, expectedMimeType: "video/mp4" });
   b.transfers[0].complete(200, 20, { "Content-Type": "audio/webm" });
   await drain();
   record("wrong_response_mime", {
@@ -160,8 +161,12 @@ const record = (name, data) => {
     { "Content-Length": "20", "Content-Type": "video/mp4" },
     true,
   );
+  await drain();
+  const freshRetryStarted = resumed.transfers.length === 2;
+  if (freshRetryStarted) resumed.transfers[1].complete(200, 20, { "Content-Length": "20" });
   await pendingResume;
   record("resume_200_appended_prefix", {
+    freshRetryStarted,
     fullSizeOriginallyUnknown: true,
     headerResponseBytes: 20,
     assembledFileBytes: resumed.files.get(

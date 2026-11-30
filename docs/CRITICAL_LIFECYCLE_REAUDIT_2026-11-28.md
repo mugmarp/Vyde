@@ -56,3 +56,17 @@ The **187-case suite** and current CI verification cover those paths. They miss 
 5. **Complete the agreed engine capabilities:** maintained extraction/challenges, paired HD, HLS/SABR transport/downloads, conversion/export and Android foreground work. Preserve the Expo UI and ADR-001's license evaluation; this audit selects no native/GPL dependency.
 
 Acceptance requires reproducing each scenario against its fix, then exercising audible playback, seek/quality/error recovery, both download outputs, independent deletion, interrupted-job recovery, offline restart and signed upgrade behavior on Android. Device/network results and code-level fixture results must remain separate.
+
+## Remediation — 30 November 2026
+
+The original ten findings remain a historical snapshot. This follow-up changes five reproduced paths, with production-module regressions:
+
+| Finding | Change | Remaining boundary |
+| --- | --- | --- |
+| R28-01 | `7a96fff`: replacement loading timestamps cannot overwrite the pending seek; fallback and quality-change regressions restore 37 seconds | Native asynchronous seek ordering still needs device verification |
+| R28-02 | `b5760f5`: a deletion reservation covers native cancellation, partial cleanup and final-file removal, even for idle files; concurrent starts are rejected until removal settles | This reservation is session-local; catalogue generations/reset isolation remain open |
+| R28-07 | `b5760f5`, `7a96fff`: the selected output MIME reaches completion validation; contradictory response MIME fails without publication | Missing/octet-stream or dishonest headers still require byte/container/track inspection; no native inspector has been added |
+| R28-08 | `4ec6598`: missing status/URI no longer invents completion; interrupted records hydrate as failed for retry, retaining metadata and files | A local URI alone does not prove the file still exists; disk reconciliation remains open |
+| R28-10 | `b5760f5`: HTTP 200 after resume discards the assembled bytes and starts a new native transfer without resume state; cancellation also owns this retry | HTTP 206 still lacks persisted entity validators; durable checkpoint/restart recovery remains open |
+
+Verification: **198 full-suite regression cases pass** (11 additional cases). The diagnostic script was updated to observe blocked replacement starts and complete the new fresh-transfer path instead of assuming the vulnerable behavior. It still reproduces R28-03, R28-04, R28-05, R28-06 and R28-09. These remain release blockers. All fixtures run against controlled native/network boundaries; none proves audible playback, download completion or offline acceptance on a phone. No local app build or typecheck ran; GitHub Actions is the compilation and packaging gate.
