@@ -138,7 +138,7 @@ async function withOptionalProxy<T>(direct: () => Promise<T>, path: string, opti
 export interface DiscoveryOptions extends RequestOptions {
   forceRefresh?: boolean;
 }
-type DiscoveryResult = { items: LiveVideo[]; provider: string };
+type DiscoveryResult = { items: LiveVideo[]; provider: string; feedMode?: 'home' | 'discovery' };
 const discoveryCache = new Map<string, { expiresAt: number; result: DiscoveryResult }>();
 
 async function discover(key: string, operation: 'feed' | 'search', options: DiscoveryOptions,
@@ -174,26 +174,38 @@ async function discover(key: string, operation: 'feed' | 'search', options: Disc
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
-/** Home browse first, then a legacy trending attempt, within one total budget. */
+/** Prefer a real home response; anonymous sessions otherwise get a labelled discovery mix. */
 export async function fetchLiveFeed(region = 'US', options: DiscoveryOptions = {}): Promise<DiscoveryResult> {
   const country = region.toUpperCase();
   if (!/^[A-Z]{2}$/.test(country)) throw new Error('A two-letter content region is required.');
   return discover(`feed:${country}`, 'feed', options, request => withOptionalProxy(async () => {
     let firstError: unknown;
-    let failed = false;
-    for (const browseId of ['FEwhat_to_watch', 'FEtrending']) {
-      try {
-        const items = await extractBrowse(browseId, undefined, { ...request, region: country });
-        if (items.length) return { items, provider: 'innertube-direct' };
-      } catch (error) {
-        if (request.signal?.aborted) throw error;
-        if (!failed) firstError = error;
-        failed = true;
+    try {
+      const items = await extractBrowse('FEwhat_to_watch', undefined, { ...request, region: country });
+      if (items.length) return { items, provider: 'innertube-direct', feedMode: 'home' as const };
+    } catch (error) {
+      if (request.signal?.aborted) throw error;
+      firstError = error;
+    }
+    // Anonymous home commonly contains a feed nudge. Legacy FEtrending is no
+    // longer a useful fallback. These are real category searches, not a claimed
+    // personalized or trending feed, all within discovery's shared deadline.
+    const groups = await Promise.allSettled(['Music', 'Gaming', 'Science'].map(query =>
+      extractSearch(query, { ...request, region: country })));
+    if (request.signal?.aborted) throw cancellationError();
+    const lists = groups.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+    const items = new Map<string, LiveVideo>();
+    for (let index = 0; index < Math.max(0, ...lists.map(list => list.length)); index++) {
+      for (const list of lists) {
+        const item = list[index];
+        if (item && !items.has(item.id)) items.set(item.id, item);
       }
     }
-    // An empty fallback must not erase an earlier request/schema failure.
-    if (failed) throw firstError;
-    return { items: [], provider: 'innertube-direct' };
+    if (items.size) return { items: [...items.values()], provider: 'innertube-direct', feedMode: 'discovery' as const };
+    const failure = groups.find(result => result.status === 'rejected');
+    if (failure?.status === 'rejected') throw failure.reason;
+    if (firstError) throw firstError;
+    return { items: [], provider: 'innertube-direct', feedMode: 'discovery' as const };
   }, `/feed?region=${encodeURIComponent(country)}`, request));
 }
 

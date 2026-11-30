@@ -74,6 +74,7 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  const [discoveryMix, setDiscoveryMix] = useState(false);
   const categories = ['All', 'Music', 'Gaming', 'Technology', 'Science', 'Sports', 'News'];
 
   useEffect(() => {
@@ -83,7 +84,7 @@ export default function HomeScreen() {
     setError(null);
     const request = selectedCat === 'All' ? fetchLiveFeed('US', { signal: controller.signal }) : searchYouTube(selectedCat, { signal: controller.signal });
     request.then(result => {
-      if (active) setLiveVideos(result.items);
+      if (active) { setLiveVideos(result.items); setDiscoveryMix('feedMode' in result && result.feedMode === 'discovery'); }
     }).catch(err => {
       if (active) setError(err instanceof Error ? err.message : 'Could not load videos.');
     }).finally(() => {
@@ -119,6 +120,9 @@ export default function HomeScreen() {
           </TouchableOpacity>
         ))}
       </ScrollView>
+      {selectedCat === 'All' && !loading && !error && discoveryMix && (
+        <Text style={[s.stateText, { paddingHorizontal: 14, paddingBottom: 8 }]}>Discover across music, gaming and science</Text>
+      )}
       {loading && (
         <View style={s.state}>
           <ActivityIndicator color={C.accent} />

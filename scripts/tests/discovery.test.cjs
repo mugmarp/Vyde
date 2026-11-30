@@ -26,13 +26,46 @@ test('only the selected browse tab contributes cards; duplicate video IDs are me
  response.contents.twoColumnBrowseResultsRenderer.tabs.push({tabRenderer:{selected:false,content:{richGridRenderer:{contents:[{richItemRenderer:{content:video('other123456')}}]}}}});
  assert.equal((await browse(response).extractBrowse()).length,1);
 });
-test('the native home feed uses the home browse ID and preserves an earlier failure if fallback is empty',async()=>{
+test('the home feed preserves an earlier failure if discovery searches are empty',async()=>{
  const original=new Error('Home request failed');const calls=[];
- const api=createLoader({'react-native':{Platform:{OS:'android'}},'@/services/innertube':{extractBrowse:async(id)=>{calls.push(id);if(id==='FEwhat_to_watch')throw original;return [];}}})('api/youtube.ts');
- await assert.rejects(api.fetchLiveFeed(),e=>e===original);assert.deepEqual(calls,['FEwhat_to_watch','FEtrending']);
+ const api=createLoader({'react-native':{Platform:{OS:'android'}},'@/services/innertube':{extractBrowse:async(id)=>{calls.push(id);if(id==='FEwhat_to_watch')throw original;return [];},extractSearch:async()=>[]}})('api/youtube.ts');
+ await assert.rejects(api.fetchLiveFeed(),e=>e===original);assert.deepEqual(calls,['FEwhat_to_watch']);
 });
 
 test('malformed required card text is rejected instead of reaching React as an object',async()=>{
  const entry=video();entry.videoRenderer.title={simpleText:{unexpected:true}};
  await assert.rejects(browse(grid([{richItemRenderer:{content:entry}}])).extractBrowse(),/format/);
+});
+
+test('anonymous discovery interleaves real search results, removes duplicates and carries region', async () => {
+ const calls=[];
+ const api=createLoader({'react-native':{Platform:{OS:'android'}},'@/services/innertube':{
+  extractBrowse:async id=>{calls.push(id);return [];},
+  extractSearch:async(query,options)=>{calls.push([query,options.region]);return [{id:'shared'},{id:query}];},
+ }})('api/youtube.ts');
+ const result=await api.fetchLiveFeed('UG');
+ assert.equal(result.feedMode,'discovery');
+ assert.deepEqual(Array.from(result.items,x=>x.id),['shared','Music','Gaming','Science']);
+ assert.deepEqual(calls,['FEwhat_to_watch',['Music','UG'],['Gaming','UG'],['Science','UG']]);
+});
+
+test('a failed discovery category cannot erase usable results from the other searches', async () => {
+ const api=createLoader({'react-native':{Platform:{OS:'android'}},'@/services/innertube':{
+  extractBrowse:async()=>[],extractSearch:async query=>{if(query==='Music')throw Error('failed');return [{id:query}];},
+ }})('api/youtube.ts');
+ assert.equal((await api.fetchLiveFeed()).items.length,2);
+});
+
+test('all discovery category failures remain errors instead of a successful empty feed', async () => {
+ const api=createLoader({'react-native':{Platform:{OS:'android'}},'@/services/innertube':{
+  extractBrowse:async()=>[],extractSearch:async()=>{throw Error('search unavailable');},
+ }})('api/youtube.ts');
+ await assert.rejects(api.fetchLiveFeed(),/search unavailable/);
+});
+
+test('search uses shared modern cards and rejects an unknown response schema',async()=>{
+ const search=response=>createLoader({'./innertubeClient':{defaultInnerTube:{post:async()=>response}}})('services/innertube/searchExtractor.ts');
+ const response={contents:{twoColumnSearchResultsRenderer:{primaryContents:{sectionListRenderer:{contents:[{itemSectionRenderer:{contents:[video()]}}]}}}}};
+ assert.equal((await search(response).extractSearch('fixture'))[0].title,'A video');
+ await assert.rejects(search({contents:{newResults:{}}}).extractSearch('fixture'),/format/);
 });
