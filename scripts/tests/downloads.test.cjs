@@ -178,3 +178,65 @@ test('file deletion failures reach the caller and leave the existing file intact
   await assert.rejects(f.manager.deleteDownload('fixture.mp4'), /disk failure/);
   assert.equal(f.files.size, 1);
 });
+
+for (const active of [false, true]) {
+  test(`R28-02: deletion retains destination ownership through final removal (active=${active})`, async () => {
+    const f = downloadFixture(), entered = deferred(), release = deferred();
+    const destination = f.manager.localUri('fixture.mp4');
+    f.files.set(destination, 20);
+    if (active) await f.start();
+    f.native.deleteAsync = async uri => {
+      if (uri === destination) { entered.resolve(); await release.promise; }
+      f.files.delete(uri);
+    };
+    const deleting = f.manager.deleteDownload('fixture.mp4');
+    await entered.promise;
+    assert.equal(f.manager.isActive('fixture.mp4'), true);
+    await assert.rejects(f.start(), /already active/);
+    const duplicateDelete = f.manager.deleteDownload('fixture.mp4');
+    release.resolve(); await deleting; await duplicateDelete;
+    await f.start(); f.transfers.at(-1).complete(); await settle();
+    assert.equal(f.files.get(destination), 20);
+    assert.equal(f.completions.length, 1);
+  });
+}
+
+test('R28-07: contradictory response MIME cannot publish an MP4 download', async () => {
+  const f = downloadFixture();
+  await f.start({ expectedBytes: 20, expectedMimeType: 'video/mp4' });
+  f.transfers[0].complete(200, 20, { 'Content-Type': 'audio/webm' }); await settle();
+  assert.equal(f.completions.length, 0);
+  assert.match(f.errors[0], /audio\/webm instead of video\/mp4/);
+  assert.equal(f.files.size, 0);
+});
+
+test('response MIME ignores case and codec parameters', async () => {
+  const f = downloadFixture(); await f.start({ expectedMimeType: 'video/mp4' });
+  f.transfers[0].complete(200, 20, { 'Content-Type': 'Video/MP4; codecs="avc1,mp4a"' }); await settle();
+  assert.equal(f.completions.length, 1);
+});
+
+test('R28-10: a server ignoring resume Range restarts fresh instead of publishing appended bytes', async () => {
+  const f = downloadFixture(); const task = await f.start();
+  await task.pause(); const resuming = task.resume();
+  f.transfers[0].complete(200, 30, { 'Content-Length': '20' }, true);
+  await settle();
+  assert.equal(f.transfers.length, 2);
+  assert.equal(f.completions.length, 0);
+  assert.equal(f.files.has(f.manager.localUri('fixture.mp4.part')), false);
+  assert.equal(f.manager.isActive('fixture.mp4'), true);
+  f.transfers[1].complete(200, 20, { 'Content-Length': '20' });
+  await resuming;
+  assert.equal(f.files.get(f.manager.localUri('fixture.mp4')), 20);
+  assert.equal(f.completions.length, 1);
+  assert.equal(f.errors.length, 0);
+});
+
+test('cancellation during a fresh retry after ignored Range prevents publication', async () => {
+  const f = downloadFixture(); const task = await f.start(); await task.pause();
+  const resuming = task.resume(); f.transfers[0].complete(200, 30, {}, true); await settle();
+  await task.cancel(); await resuming;
+  assert.equal(f.manager.isActive('fixture.mp4'), false);
+  assert.equal(f.completions.length, 0);
+  assert.equal(f.files.size, 0);
+});

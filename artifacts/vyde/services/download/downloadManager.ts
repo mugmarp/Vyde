@@ -26,6 +26,8 @@ export interface DownloadStartOptions {
   fileName: string;
   /** Expected complete asset size from the selected format, if known. */
   expectedBytes?: number;
+  /** MIME of the selected output; a contradictory response must not be published. */
+  expectedMimeType?: string;
   /** Source-specific request headers supplied by the resolver. */
   headers?: Record<string, string>;
   onProgress?: (progress: number, bytesWritten: number, bytesTotal: number) => void;
@@ -58,9 +60,12 @@ interface ActiveDownload {
 
 // Session ownership only. Persistent job/recovery state is phase 06 work.
 const activeDownloads = new Map<string, ActiveDownload>();
+// Deletion owns the destination until both native cancellation and final-file
+// removal settle, including when the file had no active transfer.
+const deletingDownloads = new Map<string, Promise<void>>();
 
 export function isActive(fileName: string): boolean {
-  return activeDownloads.has(fileName);
+  return activeDownloads.has(fileName) || deletingDownloads.has(fileName);
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -121,7 +126,7 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
   }
   const destUri = localUri(fileName);
   const partialUri = `${destUri}.part`;
-  if (activeDownloads.has(fileName)) {
+  if (isActive(fileName)) {
     throw new Error('This download is already active.');
   }
   const entry: ActiveDownload = {
@@ -134,7 +139,36 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
   activeDownloads.set(fileName, entry);
   const ownsTask = () => !entry.cancelled && activeDownloads.get(fileName) === entry;
 
-  const finish = async (result: FileSystem.FileSystemDownloadResult | undefined) => {
+  function createTransfer(): FileSystem.DownloadResumable {
+    const callback: FileSystem.DownloadProgressCallback = ({ totalBytesWritten, totalBytesExpectedToWrite }) => {
+      if (!ownsTask() || entry.paused) return;
+      if (!entry.resumed && !entry.expectedBytes && totalBytesExpectedToWrite > 0) {
+        entry.expectedBytes = totalBytesExpectedToWrite;
+      }
+      const progress =
+        totalBytesExpectedToWrite > 0
+          ? Math.min(1, totalBytesWritten / totalBytesExpectedToWrite)
+          : 0;
+      onProgress?.(progress, totalBytesWritten, totalBytesExpectedToWrite);
+    };
+
+    return FileSystem.createDownloadResumable(
+      uri,
+      partialUri,
+      {
+        headers: {
+          // Some CDN endpoints require a Referer header
+          Referer: 'https://www.youtube.com/',
+          Origin: 'https://www.youtube.com',
+          ...options.headers,
+        },
+      },
+      callback,
+    );
+
+  }
+
+  const finish = async (result: FileSystem.FileSystemDownloadResult | undefined): Promise<void> => {
     if (!ownsTask() || entry.paused) return;
     entry.finalizing = true;
     if (!result || ![200, 206].includes(result.status)) {
@@ -145,6 +179,23 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
     );
     if (/^(text\/|application\/(json|problem\+json|xml))/i.test(headers['content-type'] ?? '')) {
       throw new Error('The server returned an error document instead of media.');
+    }
+    const responseMime = headers['content-type']?.split(';')[0].trim().toLowerCase();
+    const expectedMime = options.expectedMimeType?.split(';')[0].trim().toLowerCase();
+    if (expectedMime && responseMime && responseMime !== 'application/octet-stream' && responseMime !== expectedMime) {
+      throw new Error(`The server returned ${responseMime} instead of ${expectedMime}.`);
+    }
+    if (entry.resumed && result.status === 200) {
+      // Android's resumable transport appends even when the server ignores
+      // Range. Discard the assembled bytes and use a new native transfer with
+      // no resume checkpoint; never publish prefix + full response as a file.
+      await FileSystem.deleteAsync(partialUri, { idempotent: true });
+      if (!ownsTask()) return;
+      entry.resumed = false;
+      entry.expectedBytes = options.expectedBytes;
+      entry.finalizing = false;
+      entry.resumable = createTransfer();
+      return finish(await entry.resumable.downloadAsync());
     }
     const info = await FileSystem.getInfoAsync(partialUri);
     if (!ownsTask()) return;
@@ -198,31 +249,7 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
     await FileSystem.deleteAsync(partialUri, { idempotent: true });
     if (!ownsTask()) return;
 
-    const callback: FileSystem.DownloadProgressCallback = ({ totalBytesWritten, totalBytesExpectedToWrite }) => {
-      if (!ownsTask() || entry.paused) return;
-      if (!entry.resumed && !entry.expectedBytes && totalBytesExpectedToWrite > 0) {
-        entry.expectedBytes = totalBytesExpectedToWrite;
-      }
-      const progress =
-        totalBytesExpectedToWrite > 0
-          ? Math.min(1, totalBytesWritten / totalBytesExpectedToWrite)
-          : 0;
-      onProgress?.(progress, totalBytesWritten, totalBytesExpectedToWrite);
-    };
-
-    const downloadResumable = FileSystem.createDownloadResumable(
-      uri,
-      partialUri,
-      {
-        headers: {
-          // Some CDN endpoints require a Referer header
-          Referer: 'https://www.youtube.com/',
-          Origin: 'https://www.youtube.com',
-          ...options.headers,
-        },
-      },
-      callback,
-    );
+    const downloadResumable = createTransfer();
 
     entry.resumable = downloadResumable;
     run(downloadResumable.downloadAsync());
@@ -285,8 +312,19 @@ async function cancelDownload(fileName: string): Promise<void> {
  * Deletes a downloaded file from disk.
  */
 export async function deleteDownload(fileName: string): Promise<void> {
-  await cancelDownload(fileName);
-  await FileSystem.deleteAsync(localUri(fileName), { idempotent: true });
+  const destination = localUri(fileName);
+  const existing = deletingDownloads.get(fileName);
+  if (existing) return existing;
+  const deletion = (async () => {
+    await cancelDownload(fileName);
+    await FileSystem.deleteAsync(destination, { idempotent: true });
+  })();
+  deletingDownloads.set(fileName, deletion);
+  try {
+    await deletion;
+  } finally {
+    if (deletingDownloads.get(fileName) === deletion) deletingDownloads.delete(fileName);
+  }
 }
 
 /**
