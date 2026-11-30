@@ -15,7 +15,7 @@
  */
 
 import { Platform } from 'react-native';
-import { runBoundedRequest, cancellationError } from '@/services/innertube/request';
+import { runBoundedRequest, cancellationError, RequestTimeoutError } from '@/services/innertube/request';
 import type { RequestOptions } from '@/services/innertube/request';
 import type { PlaybackSource } from '@/domain/media';
 import {
@@ -178,10 +178,13 @@ async function discover(key: string, operation: 'feed' | 'search', options: Disc
 export async function fetchLiveFeed(region = 'US', options: DiscoveryOptions = {}): Promise<DiscoveryResult> {
   const country = region.toUpperCase();
   if (!/^[A-Z]{2}$/.test(country)) throw new Error('A two-letter content region is required.');
+  const deadline = Date.now() + (options.timeoutMs ?? 20000);
   return discover(`feed:${country}`, 'feed', options, request => withOptionalProxy(async () => {
     let firstError: unknown;
     try {
-      const items = await extractBrowse('FEwhat_to_watch', undefined, { ...request, region: country });
+      const items = await runBoundedRequest(signal =>
+        extractBrowse('FEwhat_to_watch', undefined, { ...request, signal, region: country }),
+      { signal: request.signal, timeoutMs: Math.max(1, Math.floor((deadline - Date.now()) / 3)) });
       if (items.length) return { items, provider: 'innertube-direct', feedMode: 'home' as const };
     } catch (error) {
       if (request.signal?.aborted) throw error;
@@ -190,9 +193,30 @@ export async function fetchLiveFeed(region = 'US', options: DiscoveryOptions = {
     // Anonymous home commonly contains a feed nudge. Legacy FEtrending is no
     // longer a useful fallback. These are real category searches, not a claimed
     // personalized or trending feed, all within discovery's shared deadline.
-    const groups = await Promise.allSettled(['Music', 'Gaming', 'Science'].map(async query =>
-      extractSearch(query, { ...request, region: country })));
+    // Finish collection before the outer deadline, retaining results which
+    // arrived in time and aborting unfinished categories. Late ignored-abort
+    // responses may not mutate this snapshot or the discovery cache.
+    const budget = Math.min(6000, Math.floor((deadline - Date.now()) / 2));
+    if (budget <= 0) throw new RequestTimeoutError();
+    const categoryDeadline = Date.now() + budget;
+    const completed: (PromiseSettledResult<LiveVideo[]> | undefined)[] = [];
+    try {
+      await runBoundedRequest(async signal => {
+        await Promise.all(['Music', 'Gaming', 'Science'].map(async (query, index) => {
+          try {
+            const value = await extractSearch(query, { ...request, signal, region: country });
+            if (!signal.aborted && Date.now() < categoryDeadline) completed[index] = { status: 'fulfilled', value };
+          } catch (reason) {
+            if (!signal.aborted && Date.now() < categoryDeadline) completed[index] = { status: 'rejected', reason };
+          }
+        }));
+      }, { signal: request.signal, timeoutMs: budget });
+    } catch (error) {
+      if (request.signal?.aborted) throw error;
+      if (!(error instanceof RequestTimeoutError) || !completed.some(result => result?.status === 'fulfilled' && result.value.length)) throw error;
+    }
     if (request.signal?.aborted) throw cancellationError();
+    const groups = completed.filter((result): result is PromiseSettledResult<LiveVideo[]> => result !== undefined);
     const lists = groups.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
     const items = new Map<string, LiveVideo>();
     for (let index = 0; index < Math.max(0, ...lists.map(list => list.length)); index++) {

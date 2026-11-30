@@ -45,3 +45,31 @@ test('work rejected by the final deadline check cannot populate the discovery ca
  await assert.rejects(api.searchYouTube('late-result',{timeoutMs:5}),e=>e.name==='RequestTimeoutError');
  await api.searchYouTube('late-result');assert.equal(calls,2);
 });
+
+test('B17-01: stalled categories cannot discard ready cards; late results cannot enter cache',async()=>{
+ const late=deferred();let stalledSignal,calls=0;
+ const api=apiFixture({extractBrowse:async()=>[],extractSearch:async(query,options)=>{
+  calls++;if(query==='Music')return [{id:'ready'}];stalledSignal=options.signal;return late.promise;
+ }});
+ const result=await api.fetchLiveFeed('US',{timeoutMs:200});
+ assert.deepEqual(Array.from(result.items,x=>x.id),['ready']);assert.equal(stalledSignal.aborted,true);
+ late.resolve([{id:'late'}]);await settle();
+ assert.deepEqual(Array.from((await api.fetchLiveFeed()).items,x=>x.id),['ready']);assert.equal(calls,3);
+});
+
+test('explicit cancellation still rejects discovery even with a collected category',async()=>{
+ const entered=deferred();const controller=new AbortController();let calls=0;
+ const api=apiFixture({extractBrowse:async()=>[],extractSearch:async query=>{
+  calls++;if(query==='Music'){entered.resolve();return [{id:'ready'}];}await never();
+ }});
+ const pending=api.fetchLiveFeed('US',{signal:controller.signal,timeoutMs:200});await entered.promise;await settle();controller.abort();
+ await assert.rejects(pending,e=>e.name==='AbortError');
+ await api.fetchLiveFeed('US',{timeoutMs:200});assert.equal(calls,6);
+});
+
+test('a stalled home request leaves a bounded opportunity for anonymous discovery',async()=>{
+ let homeSignal;
+ const api=apiFixture({extractBrowse:async(_id,_params,options)=>{homeSignal=options.signal;await never();},extractSearch:async()=>[{id:'ready'}]});
+ const result=await api.fetchLiveFeed('US',{timeoutMs:300});
+ assert.equal(result.items.length,1);assert.equal(homeSignal.aborted,true);
+});
