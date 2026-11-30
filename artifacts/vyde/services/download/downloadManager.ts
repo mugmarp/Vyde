@@ -64,6 +64,7 @@ interface ActiveDownload {
   operation?: Promise<void>;
   setup?: Promise<void>;
   cancellation?: Promise<void>;
+  retire?: () => Promise<void>;
   controller?: AbortController;
 }
 
@@ -138,6 +139,7 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
   const processedUri = `${destUri}.processed.part`;
   let source: DownloadTransferSource = options;
   let recoveryAttempted = false;
+  let transferGeneration = 0;
   if (isActive(fileName)) {
     throw new Error('This download is already active.');
   }
@@ -153,8 +155,9 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
   const ownsTask = () => !entry.cancelled && activeDownloads.get(fileName) === entry;
 
   function createTransfer(): FileSystem.DownloadResumable {
+    const generation = ++transferGeneration;
     const callback: FileSystem.DownloadProgressCallback = ({ totalBytesWritten, totalBytesExpectedToWrite }) => {
-      if (!ownsTask() || entry.paused || entry.finalizing) return;
+      if (generation !== transferGeneration || !ownsTask() || entry.paused || entry.finalizing) return;
       if (!entry.resumed && !entry.expectedBytes && totalBytesExpectedToWrite > 0) {
         entry.expectedBytes = totalBytesExpectedToWrite;
       }
@@ -181,9 +184,26 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
 
   }
 
+  const retireCurrent = async (): Promise<void> => {
+    const nativeTask = entry.resumable;
+    if (!nativeTask) return;
+    ++transferGeneration;
+    entry.resumable = undefined;
+    // The installed legacy SDK retains download subscriptions after success.
+    // Its public cancel API removes them, including for finished transfers.
+    await nativeTask.cancelAsync();
+  };
+  entry.retire = retireCurrent;
+  const retireFinished = async () => {
+    try { await retireCurrent(); }
+    catch { console.warn('[Download] Native task cleanup failed after transfer termination.'); }
+  };
+
   const finish = async (result: FileSystem.FileSystemDownloadResult | undefined): Promise<void> => {
     if (!ownsTask() || entry.paused) return;
     entry.finalizing = true;
+    await retireFinished();
+    if (!ownsTask()) return;
     if (result && [403, 404, 410].includes(result.status) && options.recoverSource && !recoveryAttempted) {
       recoveryAttempted = true;
       const replacement = await options.recoverSource(result.status, entry.controller!.signal);
@@ -283,6 +303,7 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
   const run = (operation: Promise<FileSystem.FileSystemDownloadResult | undefined>) => {
     entry.operation = operation.then(finish).catch(async error => {
       if (!ownsTask() || entry.paused) return;
+      await retireFinished();
       await FileSystem.deleteAsync(partialUri, { idempotent: true }).catch(() => {});
       await FileSystem.deleteAsync(processedUri, { idempotent: true }).catch(() => {});
       if (!ownsTask()) return;
@@ -308,6 +329,7 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
   try {
     await entry.setup;
   } catch (error) {
+    await retireFinished();
     if (!entry.cancelled && activeDownloads.get(fileName) === entry) activeDownloads.delete(fileName);
     throw error;
   }
@@ -346,7 +368,7 @@ async function cancelDownload(fileName: string): Promise<void> {
   entry.controller?.abort();
   entry.cancellation = (async () => {
     try {
-      await entry.resumable?.cancelAsync();
+      await entry.retire?.();
     } finally {
       try {
         await entry.setup?.catch(() => {});

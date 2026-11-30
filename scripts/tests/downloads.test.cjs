@@ -15,14 +15,14 @@ function downloadFixture() {
     deleteAsync: async uri => { files.delete(uri); },
     moveAsync: async ({ from, to }) => { assert.ok(files.has(from)); files.set(to, files.get(from)); files.delete(from); },
     readDirectoryAsync: async () => [...files.keys()].map(uri => uri.split('/').at(-1)),
-    createDownloadResumable: (uri, destination, options) => {
+    createDownloadResumable: (uri, destination, options, progress) => {
       const initial = deferred(), resumed = deferred();
       const transfer = {
-        destination, initial, resumed, headers: options.headers,
+        destination, initial, resumed, progress, cancelCalls: 0, headers: options.headers,
         downloadAsync: () => initial.promise,
         pauseAsync: async () => { initial.resolve(undefined); },
         resumeAsync: () => resumed.promise,
-        cancelAsync: async () => { initial.resolve(undefined); resumed.resolve(undefined); },
+        cancelAsync: async () => { transfer.cancelCalls++; initial.resolve(undefined); resumed.resolve(undefined); },
         complete: (status = 200, size = 20, headers = {}, resume = false) => {
           files.set(destination, size);
           (resume ? resumed : initial).resolve({ uri: destination, status, headers });
@@ -292,4 +292,22 @@ test('a replacement plan cannot change output identity or use insecure transport
  const f=downloadFixture();await f.start({recoverSource:async()=>({fileName:'different.m4a',uri:'http://example.com/wrong'})});
  f.transfers[0].complete(403);await settle();
  assert.equal(f.transfers.length,1);assert.equal(f.completions.length,0);assert.match(f.errors[0],/selected output/);
+});
+
+test('B17-03: progress from a retired source cannot poison an unknown-size replacement',async()=>{
+ const f=downloadFixture();
+ await f.start({recoverSource:async()=>({fileName:'fixture.mp4',uri:'https://example.com/replacement'})});
+ f.transfers[0].complete(403);await settle();await settle();
+ f.transfers[0].progress({totalBytesWritten:10,totalBytesExpectedToWrite:10});
+ f.transfers[1].complete(200,40,{'Content-Length':'40'});await settle();await settle();
+ assert.equal(f.completions.length,1);assert.equal(f.errors.length,0);
+ assert.equal(f.transfers[0].cancelCalls,1);assert.equal(f.transfers[1].cancelCalls,1);
+});
+
+test('retired resume progress cannot poison a fresh restart after ignored Range',async()=>{
+ const f=downloadFixture();const task=await f.start();await task.pause();const resumed=task.resume();
+ f.transfers[0].complete(200,30,{},true);await settle();await settle();
+ f.transfers[0].progress({totalBytesWritten:30,totalBytesExpectedToWrite:30});
+ f.transfers[1].complete(200,40,{'Content-Length':'40'});await resumed;
+ assert.equal(f.completions.length,1);assert.equal(f.errors.length,0);
 });
