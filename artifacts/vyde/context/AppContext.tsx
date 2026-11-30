@@ -152,6 +152,14 @@ function readDownloads(value: string | null): OfflineDownloadItem[] {
       || !/^[\w.-]+$/.test(dl.fileName) || dl.fileName === '.' || dl.fileName === '..')) {
       throw new Error('Stored download filename is invalid.');
     }
+    // Retain incomplete records for retry, but never invent completion from
+    // missing fields. Disk reconciliation is still required for existing URIs.
+    const hasLocalUri = typeof dl.uri === 'string' && dl.uri.startsWith('file:///');
+    const status: OfflineDownloadItem['status'] = hasLocalUri && (dl.status === 'completed' || dl.status === undefined)
+      ? 'completed' : 'failed';
+    const progress = status === 'completed' ? 1
+      : typeof dl.progress === 'number' && Number.isFinite(dl.progress)
+        ? Math.max(0, Math.min(0.99, dl.progress)) : 0;
     return [{
       videoId: dl.videoId,
       title: dl.title,
@@ -163,8 +171,8 @@ function readDownloads(value: string | null): OfflineDownloadItem[] {
       fileName: typeof dl.fileName === 'string' ? dl.fileName : undefined,
       mimeType: typeof dl.mimeType === 'string' ? dl.mimeType : undefined,
       format: dl.format === 'audio' ? 'audio' : 'mp4',
-      status: typeof dl.status === 'string' ? (dl.status as OfflineDownloadItem['status']) : 'completed',
-      progress: typeof dl.progress === 'number' ? dl.progress : 1,
+      status,
+      progress,
       downloadedAt: typeof dl.downloadedAt === 'number' ? dl.downloadedAt : Date.now(),
     }];
   });

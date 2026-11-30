@@ -84,3 +84,17 @@ test('removing all formats retains only the asset whose file removal failed', as
   c = await f.render(); assert.equal(c.downloads.length, 1);
   assert.equal(c.downloads[0].fileName, 'fixture.webm');
 });
+
+for (const fields of [{}, { status: 'completed', progress: 1 }, { status: 'downloading', progress: 0.5 }]) {
+  test(`R28-08: hydration retains incomplete metadata for retry without fabricating completion (${JSON.stringify(fields)})`, async () => {
+    const f = providerFixture({ storedValues: { vyde_local_downloads_v1: JSON.stringify([
+      { videoId: 'fixture', title: 'Recoverable', fileName: 'fixture.mp4', ...fields },
+    ]) } });
+    await f.render(); const c = await f.render();
+    assert.equal(c.downloads.length, 1);
+    assert.equal(c.downloads[0].status, 'failed');
+    assert.ok(c.downloads[0].progress < 1);
+    assert.equal(c.downloads[0].fileName, 'fixture.mp4');
+    assert.equal(f.deleted.length, 0);
+  });
+}
