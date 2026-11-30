@@ -9,9 +9,11 @@ dist/
 web-build/
 expo-env.d.ts
 
-# Native
-ios/
-android/
+# Generated native app projects (local module sources are committed)
+/ios/
+/android/
+modules/**/android/build/
+modules/**/android/.gradle/
 *.orig.*
 *.jks
 *.p8
