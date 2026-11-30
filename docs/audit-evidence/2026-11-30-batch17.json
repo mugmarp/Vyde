@@ -1,0 +1,249 @@
+{
+  "date": "2026-11-30",
+  "timezone": "Africa/Kampala",
+  "sourceCommit": "4defcb8fd258ebfc48ab33c2ed247fdf9a6e505d",
+  "regressions": {
+    "passed": 219,
+    "failed": 0
+  },
+  "nativeAcceptance": false,
+  "live": [
+    {
+      "name": "Gaming",
+      "count": 20,
+      "ms": 2018
+    },
+    {
+      "name": "Music",
+      "count": 20,
+      "ms": 2326
+    },
+    {
+      "name": "comments-page1-and-page2",
+      "count": 20,
+      "total": 113,
+      "disabled": false,
+      "next": true,
+      "page2": 20,
+      "page2next": true,
+      "ms": 2524
+    },
+    {
+      "name": "All-US",
+      "count": 58,
+      "ms": 2577
+    },
+    {
+      "name": "playback-M7lc1UVf-VE",
+      "title": "YouTube Developers Live: Embedded Web Player Customization",
+      "live": true,
+      "related": 0,
+      "types": {
+        "progressive": 1,
+        "adaptive-video": 16,
+        "audio": 12
+      },
+      "chosen": {
+        "type": "progressive",
+        "quality": "360p",
+        "http": 206,
+        "mime": "video/mp4",
+        "range": "bytes 0-1023/43776160",
+        "bytes": 1024,
+        "first16": "00000018667479706d70343200000000"
+      },
+      "ms": 2942
+    },
+    {
+      "name": "playback-mAM5MpFBTu8",
+      "title": "I made a USB GPU for 20¢",
+      "live": false,
+      "related": 0,
+      "types": {
+        "progressive": 1,
+        "adaptive-video": 31,
+        "audio": 132
+      },
+      "chosen": {
+        "type": "progressive",
+        "quality": "360p",
+        "http": 206,
+        "mime": "video/mp4",
+        "range": "bytes 0-1023/48456415",
+        "bytes": 1024,
+        "first16": "00000018667479706d70343200000000"
+      },
+      "ms": 2699
+    },
+    {
+      "name": "playback-jfKfPfyJRdk",
+      "error": "Client WEB returned unplayable data (UNPLAYABLE): This live stream recording is not available.",
+      "ms": 1584
+    },
+    {
+      "name": "download-video",
+      "extension": "mp4",
+      "selectedMime": "video/mp4",
+      "http": 206,
+      "mime": "video/mp4",
+      "range": "bytes 0-1023/43776160",
+      "bytes": 1024,
+      "first16": "00000018667479706d70343200000000",
+      "ms": 2591
+    },
+    {
+      "name": "download-audio",
+      "extension": "m4a",
+      "selectedMime": "audio/mp4",
+      "http": 206,
+      "mime": "audio/mp4",
+      "range": "bytes 0-1023/8195051",
+      "bytes": 1024,
+      "first16": "00000018667479706461736800000000",
+      "ms": 2495
+    }
+  ],
+  "batch17": [
+    {
+      "name": "stalled_discovery_discards_ready_items",
+      "readyItems": 1,
+      "error": "RequestTimeoutError"
+    },
+    {
+      "name": "rejected_audio_lookup_bypasses_processing_fallback",
+      "compatibleFallbackConfigured": true,
+      "transfers": 0,
+      "recordsQueued": 0,
+      "message": "Error: Standalone audio lookup failed"
+    },
+    {
+      "name": "replacement_progress_ownership",
+      "staleEvent": false,
+      "completed": 1,
+      "processingCalls": 1,
+      "errors": []
+    },
+    {
+      "name": "replacement_progress_ownership",
+      "staleEvent": true,
+      "completed": 0,
+      "processingCalls": 0,
+      "errors": [
+        "Download is incomplete (40 of 10 bytes)."
+      ]
+    },
+    {
+      "name": "completed_transfer_subscription_retention",
+      "completions": 3,
+      "retainedSubscriptions": 3,
+      "lastDestinationActive": false,
+      "retainedEvenAfterCompletedTaskCancel": true
+    }
+  ],
+  "ci": {
+    "runId": 46469324399,
+    "typechecks": "success",
+    "webHermesExport": "success",
+    "debugNativeAdapter": "success",
+    "releaseNativeAdapter": "success",
+    "debugApkAtObservation": "in_progress",
+    "releaseApkAtObservation": "in_progress",
+    "advisory": {
+      "passed": 1,
+      "total": 15,
+      "percent": 6.7,
+      "exitCode": 1,
+      "criteriaMet": false,
+      "jobConclusion": "success",
+      "continueOnError": true
+    }
+  },
+  "previousLifecycle": [
+    {
+      "name": "delete_new_transfer_race",
+      "lockReleasedWhileDeletePending": false,
+      "replacementBlockedWhileDeletePending": true,
+      "newTransferReportedComplete": false,
+      "newFileBeforeOldDeletion": false,
+      "newFileAfterOldDeletion": false
+    },
+    {
+      "name": "replacement_record_lost",
+      "recordsAfterOldRemoval": 0
+    },
+    {
+      "name": "reset_concurrent_asset",
+      "recordsAfterReset": 0,
+      "newFileIncludedInDeletion": false
+    },
+    {
+      "name": "wrong_response_mime",
+      "destination": "fixture.mp4",
+      "actualResponseMime": "audio/webm",
+      "completed": 0,
+      "errors": [
+        "The server returned audio/webm instead of video/mp4."
+      ]
+    },
+    {
+      "name": "invalid_hydration_completion",
+      "status": "failed",
+      "uri": null,
+      "progress": 0
+    },
+    {
+      "name": "resume_200_appended_prefix",
+      "freshRetryStarted": true,
+      "fullSizeOriginallyUnknown": true,
+      "headerResponseBytes": 20,
+      "assembledFileBytes": 20,
+      "reportedComplete": 1
+    },
+    {
+      "name": "completed_during_lookup",
+      "newTransferStartedDespiteCurrentCompletedRecord": true,
+      "recordsQueued": 1
+    },
+    {
+      "name": "stale_completed_record_blocks_retry",
+      "transfers": 0,
+      "lastMessage": "This format is already saved. Open it from your Library."
+    },
+    {
+      "name": "offline_network_fallback",
+      "networkRequestsOnOfflineLaunch": 1,
+      "sourceAfterLocalFailure": "https://example.com/video.mp4"
+    },
+    {
+      "name": "pre_ready_time_update_erases_resume",
+      "expectedPosition": 37,
+      "actualPosition": 37,
+      "playing": true
+    }
+  ],
+  "core": [
+    {
+      "name": "expired_playback_source",
+      "expiredSourcePassedToNativePlayer": true
+    },
+    {
+      "name": "audio_only_playback",
+      "sourcePassedToNativePlayer": null
+    },
+    {
+      "name": "unrecognized_search_schema",
+      "rejectedUnknownSchema": true
+    },
+    {
+      "name": "related_metadata_blocks_ready_media",
+      "nextStarted": true,
+      "playbackResolutionPendingUntilRelatedReturns": true
+    },
+    {
+      "name": "archived_live_and_captions",
+      "archivedVideoReportedLive": true,
+      "captionsExposed": false,
+      "unreadableRelatedReturnedAsSuccessfulEmpty": true
+    }
+  ]
+}
