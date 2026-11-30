@@ -94,3 +94,25 @@ test('audio without a standalone source can queue an explicit M4A extraction pla
  assert.equal(f.transfers[0].processing,'extract-audio');assert.equal(f.transfers[0].expectedMimeType,'video/mp4');
  assert.equal(f.records[0].mimeType,'audio/mp4');assert.equal(f.records[0].fileSize,undefined);
 });
+
+test('B17-02: a rejected standalone-audio refresh still tries the compatible processing plan',async t=>{
+ const f=playerFixture(t,{audioFallback:{fileName:'abcdefghijk.m4a',uri:mp4.uri,expectedMimeType:'video/mp4',processing:'extract-audio'}});
+ await f.resolve([mp4]);const downloading=f.beginDownload('audio');f.requests.at(-1).reject(new Error('Audio lookup failed'));await downloading;
+ assert.equal(f.fallbackRequests.length,1);assert.equal(f.transfers.length,1);assert.equal(f.transfers[0].processing,'extract-audio');
+ assert.equal(f.records[0].mimeType,'audio/mp4');assert.equal(f.alerts.length,0);
+});
+
+for(const audioFallback of [null,async()=>{throw new Error('Fallback also failed');}]){
+ test('failed or absent audio recovery preserves the original lookup error',async t=>{
+  const f=playerFixture(t,{audioFallback});await f.resolve([mp4]);const downloading=f.beginDownload('audio');
+  f.requests.at(-1).reject(new Error('Original audio lookup failure'));await downloading;
+  assert.equal(f.transfers.length,0);assert.match(f.alerts.at(-1)[1],/Original audio lookup failure/);
+ });
+}
+
+test('changing video aborts a prequeue audio lookup and starts no recovery',async t=>{
+ const f=playerFixture(t);await f.resolve([mp4]);const downloading=f.beginDownload('audio');const lookup=f.requests.at(-1);
+ f.route.id='nextvideo12';f.render();assert.equal(lookup.options.signal.aborted,true);
+ lookup.reject(new Error('cancelled lookup'));await downloading;
+ assert.equal(f.fallbackRequests.length,0);assert.equal(f.transfers.length,0);assert.equal(f.alerts.length,0);
+});

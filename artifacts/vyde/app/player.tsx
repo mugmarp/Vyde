@@ -92,11 +92,12 @@ export default function PlayerScreen() {
   const [resolvingDownload, setResolvingDownload] = useState(false);
   const downloadLookup = useRef(0);
   const downloadBusy = useRef(false);
+  const downloadSourceRequest = useRef<AbortController | null>(null);
   useEffect(() => {
     ++downloadLookup.current;
     downloadBusy.current = false;
     setResolvingDownload(false);
-    return () => { ++downloadLookup.current; };
+    return () => { ++downloadLookup.current; downloadSourceRequest.current?.abort(); };
   }, [videoId]);
   const [brightness, setBrightness] = useState(1.0);
   const [volume, setVolume] = useState(1.0);
@@ -507,6 +508,8 @@ export default function PlayerScreen() {
       return;
     }
     const generation = downloadLookup.current;
+    const controller = new AbortController();
+    downloadSourceRequest.current = controller;
     downloadBusy.current = true;
     setResolvingDownload(true);
     let queued = false;
@@ -522,16 +525,29 @@ export default function PlayerScreen() {
     };
     try {
       let selection = selectDownloadSource(liveVideo.nativePlaybackCandidates, targetFormat);
+      let lookupError: unknown;
       if (!selection) {
-        // Resolve for the requested output without replacing an active playback source.
-        const refreshed = await fetchYouTubeVideo(videoId, targetFormat === 'audio' ? 'download-audio' : 'download-video');
-        if (downloadLookup.current !== generation) return;
-        selection = selectDownloadSource(refreshed.nativePlaybackCandidates, targetFormat);
+        try {
+          const refreshed = await fetchYouTubeVideo(videoId, targetFormat === 'audio' ? 'download-audio' : 'download-video', { signal: controller.signal });
+          if (downloadLookup.current !== generation || controller.signal.aborted) return;
+          selection = selectDownloadSource(refreshed.nativePlaybackCandidates, targetFormat);
+        } catch (error) {
+          if (downloadLookup.current !== generation || controller.signal.aborted) return;
+          if (targetFormat !== 'audio') throw error;
+          lookupError = error;
+        }
       }
-      const fallback = !selection && targetFormat === 'audio'
-        ? await resolveAudioFallback(videoId, liveVideo.nativePlaybackCandidates, `${videoId}.m4a`, new AbortController().signal) : null;
-      if (downloadLookup.current !== generation) return;
-      if (!selection && !fallback) throw new Error(`No compatible ${targetFormat === 'audio' ? 'audio file' : 'MP4 with audio'} source was resolved. Please retry.`);
+      let fallback: DownloadManager.DownloadTransferSource | null = null;
+      if (!selection && targetFormat === 'audio') {
+        try {
+          fallback = await resolveAudioFallback(videoId, liveVideo.nativePlaybackCandidates, `${videoId}.m4a`, controller.signal);
+        } catch (error) {
+          if (downloadLookup.current !== generation || controller.signal.aborted) return;
+          throw lookupError ?? error;
+        }
+      }
+      if (downloadLookup.current !== generation || controller.signal.aborted) return;
+      if (!selection && !fallback) throw lookupError ?? new Error(`No compatible ${targetFormat === 'audio' ? 'audio file' : 'MP4 with audio'} source was resolved. Please retry.`);
       const extension = selection?.extension ?? 'm4a';
       const mimeType = selection?.mimeType ?? 'audio/mp4';
       const size = Number(selection?.source.contentLength);
@@ -571,6 +587,8 @@ export default function PlayerScreen() {
     } catch (error) {
       reportFailure(error instanceof Error ? error.message : String(error));
     } finally {
+      if (downloadSourceRequest.current === controller) downloadSourceRequest.current = null;
+      controller.abort();
       if (downloadLookup.current === generation) {
         downloadBusy.current = false;
         setResolvingDownload(false);

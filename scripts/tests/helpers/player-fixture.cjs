@@ -2,6 +2,7 @@ const { createLoader, deferred, settle } = require("./load-typescript.cjs");
 
 // Execute the real screen and its effects, replacing only React/native boundaries.
 function playerFixture(t, { audioFallback = null } = {}) {
+  const fallbackRequests = [];
   const transfers = [],
     records = [],
     alerts = [];
@@ -93,16 +94,17 @@ function playerFixture(t, { audioFallback = null } = {}) {
       }),
     },
     "@/api/youtube": {
-      fetchYouTubeVideo: (videoId, purpose) => {
+      fetchYouTubeVideo: (videoId, purpose, options) => {
         const d = deferred();
         d.videoId = videoId;
         d.purpose = purpose;
+        d.options = options;
         requests.push(d);
         return d.promise;
       },
       fetchYouTubeComments: async () => ({ items: [], commentCount: 0 }),
     },
-    "@/services/download/audioFallback": { resolveAudioFallback: async () => audioFallback },
+    "@/services/download/audioFallback": { resolveAudioFallback: async (...args) => { fallbackRequests.push(args); return typeof audioFallback === "function" ? audioFallback(...args) : audioFallback; } },
     "@/services/download/downloadManager": {
       suggestFileName: (id, ext) => `${id}.${ext}`,
       isActive: () => active,
@@ -195,6 +197,7 @@ function playerFixture(t, { audioFallback = null } = {}) {
     flush,
     players,
     transfers,
+    fallbackRequests,
     records,
     alerts,
     requests,
