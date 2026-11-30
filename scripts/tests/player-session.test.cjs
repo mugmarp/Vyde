@@ -99,3 +99,17 @@ for (const shouldPlay of [true, false]) {
     assert.equal(f.current.playing, shouldPlay);
   });
 }
+
+for (const replacement of ['fallback', 'quality']) {
+  test(`R28-01: loading timestamps cannot erase the saved seek during ${replacement}`, async t => {
+    const f = playerFixture(t); await f.resolve(sources);
+    f.current.emit('statusChange', { status: 'readyToPlay' }); f.pressPlay();
+    f.current.currentTime = 37; f.current.emit('timeUpdate', { currentTime: 37 });
+    if (replacement === 'quality') f.chooseQuality('720p');
+    else { f.current.emit('statusChange', { status: 'error' }); f.render(); }
+    f.current.emit('timeUpdate', { currentTime: 0 });
+    f.current.emit('statusChange', { status: 'readyToPlay' }); f.render();
+    assert.equal(f.current.currentTime, 37);
+    assert.equal(f.current.playing, true);
+  });
+}

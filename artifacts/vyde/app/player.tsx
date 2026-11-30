@@ -352,6 +352,9 @@ export default function PlayerScreen() {
     });
     const timeSubscription = nativePlayer.addListener('timeUpdate', event => {
       if (!isCurrentPlayer() || sourceFailed) return;
+      // A replacement emits loading timestamps before its saved seek is
+      // applied. Those observations must not overwrite the pending position.
+      if (playbackIntent.current.restorePosition || nativePlayer.status !== 'readyToPlay') return;
       if (Number.isFinite(event.currentTime) && event.currentTime >= 0) {
         playbackIntent.current.position = event.currentTime;
       }
@@ -541,7 +544,7 @@ export default function PlayerScreen() {
       addDownload({ ...item, status: 'queued', progress: 0 });
       queued = true;
       await DownloadManager.start({
-        videoId, uri: candidate.uri, fileName, expectedBytes, headers: candidate.headers,
+        videoId, uri: candidate.uri, fileName, expectedBytes, expectedMimeType: mimeType, headers: candidate.headers,
         onProgress: progress => updateDownloadProgress(videoId, progress, 'downloading', fileName),
         onComplete: localUri => {
           addDownload({ ...item, status: 'completed', progress: 1, uri: localUri });
