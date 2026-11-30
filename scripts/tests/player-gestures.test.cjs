@@ -71,6 +71,7 @@ function fixture(t) {
     "@/context/AppContext": { useAppContext: () => context },
     "@/api/youtube": {},
     "@/services/download/downloadManager": {},
+    "@/services/download/audioFallback": {},
     "expo-haptics": {},
     "expo-video": {
       VideoView: "Video",

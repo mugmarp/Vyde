@@ -1,7 +1,7 @@
 const { createLoader, deferred, settle } = require("./load-typescript.cjs");
 
 // Execute the real screen and its effects, replacing only React/native boundaries.
-function playerFixture(t) {
+function playerFixture(t, { audioFallback = null } = {}) {
   const transfers = [],
     records = [],
     alerts = [];
@@ -102,6 +102,7 @@ function playerFixture(t) {
       },
       fetchYouTubeComments: async () => ({ items: [], commentCount: 0 }),
     },
+    "@/services/download/audioFallback": { resolveAudioFallback: async () => audioFallback },
     "@/services/download/downloadManager": {
       suggestFileName: (id, ext) => `${id}.${ext}`,
       isActive: () => active,

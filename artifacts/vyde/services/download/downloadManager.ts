@@ -15,23 +15,31 @@
  */
 
 import * as FileSystem from 'expo-file-system/legacy';
+import { extractAudio } from '../media/audioProcessor';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export interface DownloadStartOptions {
-  videoId: string;
+export interface DownloadTransferSource {
   /** Remote HTTPS URL of the media stream */
   uri: string;
   /** Filename including extension, e.g. "dQw4w9WgXcQ.mp4" */
   fileName: string;
   /** Expected complete asset size from the selected format, if known. */
   expectedBytes?: number;
-  /** MIME of the selected output; a contradictory response must not be published. */
+  /** Expected transfer MIME; processing validates the separate final output. */
   expectedMimeType?: string;
   /** Source-specific request headers supplied by the resolver. */
   headers?: Record<string, string>;
+  processing?: 'extract-audio';
+}
+
+export interface DownloadStartOptions extends DownloadTransferSource {
+  videoId: string;
+  /** One bounded replacement plan, retaining this destination's ownership. */
+  recoverSource?: (httpStatus: number, signal: AbortSignal) => Promise<DownloadTransferSource | null>;
+  onProcessing?: () => void;
   onProgress?: (progress: number, bytesWritten: number, bytesTotal: number) => void;
-  onComplete?: (localUri: string) => void;
+  onComplete?: (localUri: string, metadata: { sizeBytes: number }) => void;
   onError?: (error: string) => void;
 }
 
@@ -56,6 +64,7 @@ interface ActiveDownload {
   operation?: Promise<void>;
   setup?: Promise<void>;
   cancellation?: Promise<void>;
+  controller?: AbortController;
 }
 
 // Session ownership only. Persistent job/recovery state is phase 06 work.
@@ -119,13 +128,16 @@ export async function fileSize(fileName: string): Promise<number | null> {
  * Returns a DownloadTask with pause/resume/cancel controls.
  */
 export async function start(options: DownloadStartOptions): Promise<DownloadTask> {
-  const { videoId, uri, fileName, onProgress, onComplete, onError } = options;
+  const { videoId, uri, fileName, onProgress, onComplete, onError, onProcessing } = options;
   if (new URL(uri).protocol !== 'https:') throw new Error('A secure media source is required.');
   if (options.expectedBytes !== undefined && (!Number.isSafeInteger(options.expectedBytes) || options.expectedBytes <= 0)) {
     throw new Error('Expected download size is invalid.');
   }
   const destUri = localUri(fileName);
   const partialUri = `${destUri}.part`;
+  const processedUri = `${destUri}.processed.part`;
+  let source: DownloadTransferSource = options;
+  let recoveryAttempted = false;
   if (isActive(fileName)) {
     throw new Error('This download is already active.');
   }
@@ -134,6 +146,7 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
     paused: false,
     resumed: false,
     expectedBytes: options.expectedBytes,
+    controller: new AbortController(),
   };
   // Reserve ownership before any await; two starts must not share a destination.
   activeDownloads.set(fileName, entry);
@@ -141,7 +154,7 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
 
   function createTransfer(): FileSystem.DownloadResumable {
     const callback: FileSystem.DownloadProgressCallback = ({ totalBytesWritten, totalBytesExpectedToWrite }) => {
-      if (!ownsTask() || entry.paused) return;
+      if (!ownsTask() || entry.paused || entry.finalizing) return;
       if (!entry.resumed && !entry.expectedBytes && totalBytesExpectedToWrite > 0) {
         entry.expectedBytes = totalBytesExpectedToWrite;
       }
@@ -153,14 +166,14 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
     };
 
     return FileSystem.createDownloadResumable(
-      uri,
+      source.uri,
       partialUri,
       {
         headers: {
           // Some CDN endpoints require a Referer header
           Referer: 'https://www.youtube.com/',
           Origin: 'https://www.youtube.com',
-          ...options.headers,
+          ...source.headers,
         },
       },
       callback,
@@ -171,6 +184,28 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
   const finish = async (result: FileSystem.FileSystemDownloadResult | undefined): Promise<void> => {
     if (!ownsTask() || entry.paused) return;
     entry.finalizing = true;
+    if (result && [403, 404, 410].includes(result.status) && options.recoverSource && !recoveryAttempted) {
+      recoveryAttempted = true;
+      const replacement = await options.recoverSource(result.status, entry.controller!.signal);
+      if (!ownsTask()) return;
+      if (replacement) {
+        if (new URL(replacement.uri).protocol !== 'https:' || replacement.fileName !== fileName) {
+          throw new Error('The replacement source must retain the selected output.');
+        }
+        if (replacement.expectedBytes !== undefined && (!Number.isSafeInteger(replacement.expectedBytes) || replacement.expectedBytes <= 0)) {
+          throw new Error('Replacement download size is invalid.');
+        }
+        await FileSystem.deleteAsync(partialUri, { idempotent: true });
+        if (!ownsTask()) return;
+        source = replacement;
+        entry.expectedBytes = source.expectedBytes;
+        entry.resumed = false;
+        entry.finalizing = false;
+        onProgress?.(0, 0, entry.expectedBytes ?? 0);
+        entry.resumable = createTransfer();
+        return finish(await entry.resumable.downloadAsync());
+      }
+    }
     if (!result || ![200, 206].includes(result.status)) {
       throw new Error(result ? `Download failed (HTTP ${result.status}).` : 'Download returned no file.');
     }
@@ -181,7 +216,7 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
       throw new Error('The server returned an error document instead of media.');
     }
     const responseMime = headers['content-type']?.split(';')[0].trim().toLowerCase();
-    const expectedMime = options.expectedMimeType?.split(';')[0].trim().toLowerCase();
+    const expectedMime = source.expectedMimeType?.split(';')[0].trim().toLowerCase();
     if (expectedMime && responseMime && responseMime !== 'application/octet-stream' && responseMime !== expectedMime) {
       throw new Error(`The server returned ${responseMime} instead of ${expectedMime}.`);
     }
@@ -192,7 +227,7 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
       await FileSystem.deleteAsync(partialUri, { idempotent: true });
       if (!ownsTask()) return;
       entry.resumed = false;
-      entry.expectedBytes = options.expectedBytes;
+      entry.expectedBytes = source.expectedBytes;
       entry.finalizing = false;
       entry.resumable = createTransfer();
       return finish(await entry.resumable.downloadAsync());
@@ -221,20 +256,35 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
     }
     // Existing final files are never trusted as completion evidence. Replace
     // only after a fresh transfer passes these checks; native media validation
-    // and a persisted completion record are later phases.
-    await FileSystem.moveAsync({ from: partialUri, to: destUri });
+    // for general formats and a persisted completion record are later phases.
+    let publishedSize = info.size;
+    if (source.processing === 'extract-audio') {
+      if (!fileName.endsWith('.m4a')) throw new Error('AAC extraction requires an M4A output.');
+      onProcessing?.();
+      await FileSystem.deleteAsync(processedUri, { idempotent: true });
+      if (!ownsTask()) return;
+      await extractAudio(partialUri, processedUri);
+      if (!ownsTask()) return;
+      const output = await FileSystem.getInfoAsync(processedUri);
+      if (!output.exists || output.isDirectory || output.size <= 0) throw new Error('Processed audio is empty or missing.');
+      publishedSize = output.size;
+      await FileSystem.deleteAsync(partialUri, { idempotent: true });
+      if (!ownsTask()) return;
+    }
+    await FileSystem.moveAsync({ from: source.processing ? processedUri : partialUri, to: destUri });
     if (!ownsTask()) {
       await FileSystem.deleteAsync(destUri, { idempotent: true });
       return;
     }
     activeDownloads.delete(fileName);
-    onComplete?.(destUri);
+    onComplete?.(destUri, { sizeBytes: publishedSize });
   };
 
   const run = (operation: Promise<FileSystem.FileSystemDownloadResult | undefined>) => {
     entry.operation = operation.then(finish).catch(async error => {
       if (!ownsTask() || entry.paused) return;
       await FileSystem.deleteAsync(partialUri, { idempotent: true }).catch(() => {});
+      await FileSystem.deleteAsync(processedUri, { idempotent: true }).catch(() => {});
       if (!ownsTask()) return;
       activeDownloads.delete(fileName);
       onError?.(error instanceof Error ? error.message : String(error));
@@ -247,6 +297,7 @@ export async function start(options: DownloadStartOptions): Promise<DownloadTask
     // Without a persistent source/validator checkpoint, old partial bytes cannot
     // safely be resumed after a restart. Session pause/resume still works.
     await FileSystem.deleteAsync(partialUri, { idempotent: true });
+    await FileSystem.deleteAsync(processedUri, { idempotent: true });
     if (!ownsTask()) return;
 
     const downloadResumable = createTransfer();
@@ -292,6 +343,7 @@ async function cancelDownload(fileName: string): Promise<void> {
   if (!entry) return;
   if (entry.cancellation) return entry.cancellation;
   entry.cancelled = true; // Invalidate callbacks before touching native work.
+  entry.controller?.abort();
   entry.cancellation = (async () => {
     try {
       await entry.resumable?.cancelAsync();
@@ -300,6 +352,7 @@ async function cancelDownload(fileName: string): Promise<void> {
         await entry.setup?.catch(() => {});
         await entry.operation;
         await FileSystem.deleteAsync(`${localUri(fileName)}.part`, { idempotent: true });
+        await FileSystem.deleteAsync(`${localUri(fileName)}.processed.part`, { idempotent: true });
       } finally {
         if (activeDownloads.get(fileName) === entry) activeDownloads.delete(fileName);
       }

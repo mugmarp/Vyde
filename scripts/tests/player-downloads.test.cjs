@@ -85,3 +85,12 @@ test("an active destination cannot overwrite its queued library record", async (
   assert.equal(f.records.length, 0);
   assert.match(f.alerts.at(-1)[1], /already in progress/);
 });
+
+test('audio without a standalone source can queue an explicit M4A extraction plan', async t => {
+ const f=playerFixture(t,{audioFallback:{fileName:'abcdefghijk.m4a',uri:'https://example.com/video',expectedMimeType:'video/mp4',expectedBytes:40,processing:'extract-audio'}});
+ await f.resolve([{uri:'https://example.com/master.m3u8',contentType:'hls',qualityLabel:'Auto'}]);
+ const download=f.beginDownload('audio');await f.resolve([]);await download;
+ assert.equal(f.transfers.length,1);assert.equal(f.transfers[0].fileName,'abcdefghijk.m4a');
+ assert.equal(f.transfers[0].processing,'extract-audio');assert.equal(f.transfers[0].expectedMimeType,'video/mp4');
+ assert.equal(f.records[0].mimeType,'audio/mp4');assert.equal(f.records[0].fileSize,undefined);
+});

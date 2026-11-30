@@ -190,7 +190,7 @@ export async function fetchLiveFeed(region = 'US', options: DiscoveryOptions = {
     // Anonymous home commonly contains a feed nudge. Legacy FEtrending is no
     // longer a useful fallback. These are real category searches, not a claimed
     // personalized or trending feed, all within discovery's shared deadline.
-    const groups = await Promise.allSettled(['Music', 'Gaming', 'Science'].map(query =>
+    const groups = await Promise.allSettled(['Music', 'Gaming', 'Science'].map(async query =>
       extractSearch(query, { ...request, region: country })));
     if (request.signal?.aborted) throw cancellationError();
     const lists = groups.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
@@ -203,8 +203,8 @@ export async function fetchLiveFeed(region = 'US', options: DiscoveryOptions = {
     }
     if (items.size) return { items: [...items.values()], provider: 'innertube-direct', feedMode: 'discovery' as const };
     const failure = groups.find(result => result.status === 'rejected');
-    if (failure?.status === 'rejected') throw failure.reason;
     if (firstError) throw firstError;
+    if (failure?.status === 'rejected') throw failure.reason;
     return { items: [], provider: 'innertube-direct', feedMode: 'discovery' as const };
   }, `/feed?region=${encodeURIComponent(country)}`, request));
 }
@@ -244,16 +244,16 @@ export async function searchYouTube(query: string, options: DiscoveryOptions = {
  * @param id - YouTube video ID (11 characters, e.g. "dQw4w9WgXcQ")
  */
 export async function fetchYouTubeVideo(
-  id: string, purpose: import('../domain/download').ResolutionPurpose = 'playback',
+  id: string, purpose: import('../domain/download').ResolutionPurpose = 'playback', options: RequestOptions = {},
 ): Promise<LiveVideoDetails> {
   if (!/^[\w-]{6,20}$/.test(id)) {
     throw new Error('Invalid YouTube video ID.');
   }
 
-  return withOptionalProxy(async () => {
-    const details = await extractPlayer(id, purpose);
+  return runBoundedRequest(signal => withOptionalProxy(async () => {
+    const details = await extractPlayer(id, purpose, { ...options, signal });
     return { ...details, provider: 'innertube-direct' };
-  }, `/videos/${encodeURIComponent(id)}`);
+  }, `/videos/${encodeURIComponent(id)}`, { ...options, signal }), { ...options, timeoutMs: options.timeoutMs ?? 30000 });
 }
 
 /**

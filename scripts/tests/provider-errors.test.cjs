@@ -40,3 +40,14 @@ test('comments continuation reaches the direct extractor without sending tokens 
  const api=createLoader({'react-native':{Platform:{OS:'android'}},'@/services/innertube':{extractComments:async(id,next)=>{token=next;return {items:[],commentCount:null}}}},async()=>{throw new Error('Unexpected proxy')},{EXPO_PUBLIC_API_URL:'https://example.com'})('api/youtube.ts');
  await api.fetchYouTubeComments('abcdefghijk','continuation-fixture');assert.equal(token,'continuation-fixture');
 });
+
+test('one video-resolution deadline bounds an extractor that ignores cancellation',async()=>{
+ const api=createLoader({'react-native':{Platform:{OS:'android'}},'@/services/innertube':{extractPlayer:async()=>new Promise(()=>{})}})('api/youtube.ts');
+ await assert.rejects(api.fetchYouTubeVideo('abcdefghijk','download-video',{timeoutMs:10}),e=>e.name==='RequestTimeoutError');
+});
+
+test('already-cancelled video requests start no extractor or optional proxy',async()=>{
+ let calls=0;const api=createLoader({'react-native':{Platform:{OS:'android'}},'@/services/innertube':{extractPlayer:async()=>{calls++;}}})('api/youtube.ts');
+ const c=new AbortController();c.abort();
+ await assert.rejects(api.fetchYouTubeVideo('abcdefghijk','download-video',{signal:c.signal}),e=>e.name==='AbortError');assert.equal(calls,0);
+});

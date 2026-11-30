@@ -40,7 +40,7 @@ export interface OfflineDownloadItem {
   fileName?: string;
   mimeType?: string;
   format: 'mp4' | 'audio';
-  status: 'queued' | 'downloading' | 'completed' | 'failed';
+  status: 'queued' | 'downloading' | 'processing' | 'completed' | 'failed';
   progress: number;
   downloadedAt: number;
 }

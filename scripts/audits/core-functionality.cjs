@@ -17,8 +17,9 @@ const log = (name, result) => console.log(JSON.stringify({ name, ...result }));
   const unknownSearch = createLoader({ 'react-native': { Platform: { OS: 'android' } } }, async () => ({
     ok: true, status: 200, json: async () => ({ contents: { futureSearchResultsRenderer: { videos: ['unreadable'] } } }),
   }))('services/innertube/searchExtractor.ts');
-  const result = await unknownSearch.extractSearch('fixture query');
-  log('unrecognized_search_schema', { returnedAsSuccessfulEmpty: result.length === 0 });
+  let schemaError = false;
+  try { await unknownSearch.extractSearch('fixture query'); } catch { schemaError = true; }
+  log('unrecognized_search_schema', { rejectedUnknownSchema: schemaError });
 
   const related = deferred();
   let nextStarted = false;

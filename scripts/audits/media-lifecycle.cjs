@@ -180,8 +180,8 @@ const record = (name, data) => {
   const screenWithRecords = makeScreen(
     base
       .replace(
-        "function playerFixture(t) {",
-        "function playerFixture(t) { let currentDownloads = [];",
+        "function playerFixture(t, { audioFallback = null } = {}) {",
+        "function playerFixture(t, { audioFallback = null } = {}) { let currentDownloads = [];",
       )
       .replace("downloads: [],", "downloads: currentDownloads,")
       .replace(

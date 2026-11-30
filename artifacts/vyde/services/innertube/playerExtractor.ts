@@ -9,6 +9,7 @@
  *   WEB → last resort; most likely to have ciphered-only formats
  */
 
+import type { RequestOptions } from './request';
 import { CLIENT_CONFIGS } from './constants';
 import { defaultInnerTube, InnerTubeCascadeError } from './innertubeClient';
 import { ResolutionPurpose, selectDownloadSource } from '../../domain/download';
@@ -29,7 +30,7 @@ function youtubeThumbnail(id: string): string {
   return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 }
 
-export async function extractPlayer(videoId: string, purpose: ResolutionPurpose = 'playback'): Promise<NormalizedVideoDetails> {
+export async function extractPlayer(videoId: string, purpose: ResolutionPurpose = 'playback', options: RequestOptions = {}): Promise<NormalizedVideoDetails> {
   if (!/^[\w-]{6,20}$/.test(videoId)) {
     throw new Error('Invalid YouTube video ID format.');
   }
@@ -89,6 +90,7 @@ export async function extractPlayer(videoId: string, purpose: ResolutionPurpose 
         if (score > partial.score) Object.assign(partial, { response: res, candidates: sources, score });
         return false;
       },
+      options,
     );
     response = result.data;
   } catch (error) {
@@ -122,7 +124,7 @@ export async function extractPlayer(videoId: string, purpose: ResolutionPurpose 
   // Related metadata remains awaited here; separating it is phase 04 work.
   let relatedVideos: NormalizedVideoItem[] = [];
   try {
-    relatedVideos = await extractRelatedVideos(videoId);
+    relatedVideos = await extractRelatedVideos(videoId, options);
   } catch (e) {
     console.warn(`[PlayerExtractor] Could not fetch related videos for ${videoId}:`, e);
   }
@@ -150,11 +152,11 @@ export async function extractPlayer(videoId: string, purpose: ResolutionPurpose 
 /**
  * Extracts related videos via /youtubei/v1/next
  */
-export async function extractRelatedVideos(videoId: string): Promise<NormalizedVideoItem[]> {
+export async function extractRelatedVideos(videoId: string, options: RequestOptions = {}): Promise<NormalizedVideoItem[]> {
   try {
     const response = await defaultInnerTube.post<any>('next', {
       videoId,
-    });
+    }, CLIENT_CONFIGS.IOS, options);
 
     const items: NormalizedVideoItem[] = [];
     const results =

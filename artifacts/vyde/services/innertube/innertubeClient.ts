@@ -174,13 +174,14 @@ export class InnerTubeClient {
       CLIENT_CONFIGS.WEB,
     ],
     validator?: (data: T, client: InnerTubeClientConfig) => boolean | Promise<boolean>,
+    options: RequestOptions = {},
   ): Promise<{ data: T; successfulClient: InnerTubeClientConfig }> {
     const attempts: InnerTubeAttemptFailure[] = [];
 
     for (const config of clientOrder) {
       try {
         const body = bodyBuilder(config);
-        const data = await this.post<T>(endpoint, body, config);
+        const data = await this.post<T>(endpoint, body, config, options);
         if (data) {
           if (!validator || await validator(data, config)) {
             return { data, successfulClient: config };
@@ -197,6 +198,7 @@ export class InnerTubeClient {
           attempts.push({ client: config.clientName, message: `Client ${config.clientName} returned no data.` });
         }
       } catch (err) {
+        if (options.signal?.aborted) throw err;
         attempts.push({ client: config.clientName,
           message: err instanceof Error ? err.message : `Client ${config.clientName} request failed.`,
           ...(err instanceof InnerTubeRequestError ? { httpStatus: err.httpStatus } : {}),

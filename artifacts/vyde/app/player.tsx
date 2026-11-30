@@ -11,6 +11,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppContext } from '@/context/AppContext';
 import { LiveComment, NativePlaybackSource, fetchYouTubeComments, fetchYouTubeVideo } from '@/api/youtube';
+import { resolveAudioFallback } from '@/services/download/audioFallback';
 import * as DownloadManager from '@/services/download/downloadManager';
 import * as Haptics from 'expo-haptics';
 import { selectDownloadSource, storedDownloadFileName } from '@/domain/download';
@@ -236,7 +237,8 @@ export default function PlayerScreen() {
     setLiveVideo(null);
     setDetailsLoading(true);
     setDetailsError(null);
-    fetchYouTubeVideo(videoId)
+    const controller = new AbortController();
+    fetchYouTubeVideo(videoId, 'playback', { signal: controller.signal })
       .then(details => {
         if (active) setLiveVideo(details);
       })
@@ -246,7 +248,7 @@ export default function PlayerScreen() {
       .finally(() => {
         if (active) setDetailsLoading(false);
       });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [videoId, detailsRetryKey]);
 
   useEffect(() => {
@@ -526,28 +528,40 @@ export default function PlayerScreen() {
         if (downloadLookup.current !== generation) return;
         selection = selectDownloadSource(refreshed.nativePlaybackCandidates, targetFormat);
       }
-      if (!selection) throw new Error(`No compatible ${targetFormat === 'audio' ? 'audio file' : 'MP4 with audio'} source was resolved. Please retry.`);
-      const { source: candidate, extension, mimeType } = selection;
+      const fallback = !selection && targetFormat === 'audio'
+        ? await resolveAudioFallback(videoId, liveVideo.nativePlaybackCandidates, `${videoId}.m4a`, new AbortController().signal) : null;
+      if (downloadLookup.current !== generation) return;
+      if (!selection && !fallback) throw new Error(`No compatible ${targetFormat === 'audio' ? 'audio file' : 'MP4 with audio'} source was resolved. Please retry.`);
+      const extension = selection?.extension ?? 'm4a';
+      const mimeType = selection?.mimeType ?? 'audio/mp4';
+      const size = Number(selection?.source.contentLength);
+      const transfer: DownloadManager.DownloadTransferSource = selection ? {
+        fileName: DownloadManager.suggestFileName(videoId, extension),
+        uri: selection.source.uri, headers: selection.source.headers, expectedMimeType: mimeType,
+        expectedBytes: Number.isSafeInteger(size) && size > 0 ? size : undefined,
+      } : fallback!;
       const fileName = DownloadManager.suggestFileName(videoId, extension);
       destination = fileName;
       if (DownloadManager.isActive(fileName)) throw new Error('This download is already in progress.');
       if (downloads.some(item => item.status === 'completed' && storedDownloadFileName(item) === fileName)) {
         throw new Error('This format is already saved. Open it from your Library.');
       }
-      const size = Number(candidate.contentLength);
-      const expectedBytes = Number.isSafeInteger(size) && size > 0 ? size : undefined;
+      const expectedBytes = transfer.expectedBytes;
       const item = {
         videoId, title: displayTitle, channel: displayChannel, thumbnail: displayThumbnail,
         duration: liveVideo.duration, format: targetFormat, fileName, mimeType,
-        fileSize: expectedBytes ? `${(expectedBytes / (1024 * 1024)).toFixed(1)} MB` : undefined,
+        fileSize: !transfer.processing && expectedBytes ? `${(expectedBytes / (1024 * 1024)).toFixed(1)} MB` : undefined,
       };
       addDownload({ ...item, status: 'queued', progress: 0 });
       queued = true;
       await DownloadManager.start({
-        videoId, uri: candidate.uri, fileName, expectedBytes, expectedMimeType: mimeType, headers: candidate.headers,
+        ...transfer, videoId, fileName,
+        recoverSource: !transfer.processing && targetFormat === 'audio' && extension === 'm4a'
+          ? (_status, signal) => resolveAudioFallback(videoId, liveVideo.nativePlaybackCandidates, fileName, signal) : undefined,
+        onProcessing: () => updateDownloadProgress(videoId, 1, 'processing', fileName),
         onProgress: progress => updateDownloadProgress(videoId, progress, 'downloading', fileName),
-        onComplete: localUri => {
-          addDownload({ ...item, status: 'completed', progress: 1, uri: localUri });
+        onComplete: (localUri, metadata) => {
+          addDownload({ ...item, ...(metadata ? { fileSize: `${(metadata.sizeBytes / (1024 * 1024)).toFixed(1)} MB` } : {}), status: 'completed', progress: 1, uri: localUri });
           if (downloadLookup.current === generation) {
             Alert.alert('Download complete', `"${displayTitle}" (${extension.toUpperCase()}) is now available in your Library.`);
           }
@@ -968,7 +982,7 @@ export default function PlayerScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={ps.downloadOptionTitle}>Audio Only</Text>
-                  <Text style={ps.downloadOptionSub}>Save an audio file for offline listening</Text>
+                  <Text style={ps.downloadOptionSub}>Direct audio first. Android may use a larger temporary video to create an M4A file.</Text>
                 </View>
                 <Ionicons name="cloud-download-outline" size={20} color={C.muted} />
               </TouchableOpacity>

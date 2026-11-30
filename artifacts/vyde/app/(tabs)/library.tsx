@@ -316,7 +316,7 @@ export default function LibraryScreen() {
               </View>
             {downloads.map(item => {
               const isComplete = item.status === 'completed';
-              const isDownloading = item.status === 'downloading' || item.status === 'queued';
+              const isDownloading = item.status === 'downloading' || item.status === 'queued' || item.status === 'processing';
               const isFailed = item.status === 'failed';
               return (
                 <View key={storedDownloadFileName(item)} style={s.videoRow}>
@@ -359,6 +359,7 @@ export default function LibraryScreen() {
                           <View style={[s.progressBarFill, { width: `${Math.round(item.progress * 100)}%` as any }]} />
                         </View>
                       )}
+                      {item.status === 'processing' && <Text style={s.videoMeta}>Processing audio…</Text>}
                       {isFailed && (
                         <Text style={[s.videoMeta, { color: '#E84A27' }]}>Download failed</Text>
                       )}

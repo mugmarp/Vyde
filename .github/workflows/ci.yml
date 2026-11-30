@@ -191,6 +191,16 @@ jobs:
           }
           GRADLE
 
+      - name: Compile Android Media Adapter
+        working-directory: artifacts/vyde/android
+        run: |
+          case "$APK_VARIANT" in
+            debug) media_compile_task=compileDebugKotlin ;;
+            release) media_compile_task=compileReleaseKotlin ;;
+            *) exit 1 ;;
+          esac
+          ./gradlew ":vyde-media:${media_compile_task}" --no-daemon
+
       - name: Build Debug APK
         if: matrix.variant == 'debug'
         working-directory: artifacts/vyde/android

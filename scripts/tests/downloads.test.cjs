@@ -32,12 +32,13 @@ function downloadFixture() {
       return transfer;
     },
   };
-  const manager = createLoader({ 'expo-file-system/legacy': native })('services/download/downloadManager.ts');
+  const processing = { extractAudio: async (input, output) => { files.set(output, Math.floor(files.get(input) / 2)); } };
+  const manager = createLoader({ 'expo-file-system/legacy': native, '../media/audioProcessor': processing })('services/download/downloadManager.ts');
   const start = (extra = {}) => manager.start({
     videoId: 'fixture', uri: 'https://example.com/media', fileName: 'fixture.mp4',
     onComplete: uri => completions.push(uri), onError: error => errors.push(error), ...extra,
   });
-  return { manager, files, transfers, completions, errors, start, native };
+  return { manager, files, transfers, completions, errors, start, native, processing };
 }
 
 test('actual audio container extensions do not become M4A', () => {
@@ -239,4 +240,56 @@ test('cancellation during a fresh retry after ignored Range prevents publication
   assert.equal(f.manager.isActive('fixture.mp4'), false);
   assert.equal(f.completions.length, 0);
   assert.equal(f.files.size, 0);
+});
+
+test('blocked audio recovers inside the same reservation and publishes only processed audio', async () => {
+ const f=downloadFixture(); const stages=[], sizes=[];
+ await f.start({fileName:'fixture.m4a',expectedMimeType:'audio/mp4',expectedBytes:20,
+  recoverSource:async status=>{assert.equal(status,403);assert.equal(f.manager.isActive('fixture.m4a'),true);return {fileName:'fixture.m4a',uri:'https://example.com/video',expectedMimeType:'video/mp4',expectedBytes:40,processing:'extract-audio'};},
+  onProcessing:()=>stages.push('processing'),onComplete:(uri,metadata)=>{f.completions.push(uri);sizes.push(metadata.sizeBytes);},
+ });
+ f.transfers[0].complete(403);await settle();await settle();
+ assert.equal(f.transfers.length,2);assert.equal(f.completions.length,0);
+ f.transfers[1].complete(200,40,{'Content-Type':'video/mp4'});await settle();await settle();
+ assert.deepEqual(stages,['processing']);assert.deepEqual(sizes,[20]);
+ assert.equal(f.files.get(f.manager.localUri('fixture.m4a')),20);
+ assert.equal(f.files.size,1);assert.equal(f.errors.length,0);
+});
+
+test('failed recovery is bounded to one replacement transfer', async()=>{
+ const f=downloadFixture();let attempts=0;
+ await f.start({recoverSource:async()=>{attempts++;return {fileName:'fixture.mp4',uri:'https://example.com/alternative'};}});
+ f.transfers[0].complete(403);await settle();await settle();f.transfers[1].complete(403);await settle();
+ assert.equal(attempts,1);assert.equal(f.completions.length,0);assert.equal(f.errors.length,1);
+});
+
+test('cancellation aborts source recovery and cannot start its late replacement', async()=>{
+ const f=downloadFixture(), pending=deferred();let signal;
+ const task=await f.start({recoverSource:async(_status,current)=>{signal=current;return pending.promise;}});
+ f.transfers[0].complete(403);await settle();const cancel=task.cancel();
+ assert.equal(signal.aborted,true);
+ pending.resolve({fileName:'fixture.mp4',uri:'https://example.com/late'});await cancel;
+ assert.equal(f.transfers.length,1);assert.equal(f.files.size,0);assert.equal(f.errors.length,0);
+});
+
+test('deletion waits for audio processing and cleans all temporary and final files', async()=>{
+ const f=downloadFixture(), gate=deferred(), entered=deferred();
+ f.processing.extractAudio=async(input,output)=>{entered.resolve();await gate.promise;f.files.set(output,10);};
+ await f.start({fileName:'fixture.m4a',processing:'extract-audio'});f.transfers[0].complete();await entered.promise;
+ const deleting=f.manager.deleteDownload('fixture.m4a');
+ await assert.rejects(f.start({fileName:'fixture.m4a'}),/already active/);
+ gate.resolve();await deleting;
+ assert.equal(f.completions.length,0);assert.equal(f.files.size,0);assert.equal(f.manager.isActive('fixture.m4a'),false);
+});
+
+test('processing failure never publishes a file or successful completion', async()=>{
+ const f=downloadFixture();f.processing.extractAudio=async()=>{throw Error('No AAC track');};
+ await f.start({fileName:'fixture.m4a',processing:'extract-audio'});f.transfers[0].complete();await settle();
+ assert.equal(f.completions.length,0);assert.match(f.errors[0],/No AAC/);assert.equal(f.files.size,0);
+});
+
+test('a replacement plan cannot change output identity or use insecure transport', async()=>{
+ const f=downloadFixture();await f.start({recoverSource:async()=>({fileName:'different.m4a',uri:'http://example.com/wrong'})});
+ f.transfers[0].complete(403);await settle();
+ assert.equal(f.transfers.length,1);assert.equal(f.completions.length,0);assert.match(f.errors[0],/selected output/);
 });
