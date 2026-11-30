@@ -1,0 +1,111 @@
+{
+  "date": "2026-11-30",
+  "sourceCommit": "9863241",
+  "regressions": {
+    "passed": 234,
+    "failed": 0
+  },
+  "nativeAcceptance": false,
+  "liveDiscovery": {
+    "mode": "discovery",
+    "cards": 58,
+    "elapsedMs": 3500
+  },
+  "batch17Scenarios": [
+    {
+      "name": "stalled_discovery_discards_ready_items",
+      "readyItems": 1,
+      "returned": 1
+    },
+    {
+      "name": "rejected_audio_lookup_bypasses_processing_fallback",
+      "compatibleFallbackConfigured": true,
+      "transfers": 1,
+      "recordsQueued": 1
+    },
+    {
+      "name": "replacement_progress_ownership",
+      "staleEvent": false,
+      "completed": 1,
+      "processingCalls": 1,
+      "errors": []
+    },
+    {
+      "name": "replacement_progress_ownership",
+      "staleEvent": true,
+      "completed": 1,
+      "processingCalls": 1,
+      "errors": []
+    },
+    {
+      "name": "completed_transfer_subscription_retention",
+      "completions": 3,
+      "retainedSubscriptions": 0,
+      "lastDestinationActive": false,
+      "retainedEvenAfterCompletedTaskCancel": false
+    }
+  ],
+  "olderLifecycleScenarios": [
+    {
+      "name": "delete_new_transfer_race",
+      "lockReleasedWhileDeletePending": false,
+      "replacementBlockedWhileDeletePending": true,
+      "newTransferReportedComplete": false,
+      "newFileBeforeOldDeletion": false,
+      "newFileAfterOldDeletion": false
+    },
+    {
+      "name": "replacement_record_lost",
+      "recordsAfterOldRemoval": 0
+    },
+    {
+      "name": "reset_concurrent_asset",
+      "recordsAfterReset": 0,
+      "newFileIncludedInDeletion": false
+    },
+    {
+      "name": "wrong_response_mime",
+      "destination": "fixture.mp4",
+      "actualResponseMime": "audio/webm",
+      "completed": 0,
+      "errors": [
+        "The server returned audio/webm instead of video/mp4."
+      ]
+    },
+    {
+      "name": "invalid_hydration_completion",
+      "status": "failed",
+      "uri": null,
+      "progress": 0
+    },
+    {
+      "name": "resume_200_appended_prefix",
+      "freshRetryStarted": true,
+      "fullSizeOriginallyUnknown": true,
+      "headerResponseBytes": 20,
+      "assembledFileBytes": 20,
+      "reportedComplete": 1
+    },
+    {
+      "name": "completed_during_lookup",
+      "newTransferStartedDespiteCurrentCompletedRecord": true,
+      "recordsQueued": 1
+    },
+    {
+      "name": "stale_completed_record_blocks_retry",
+      "transfers": 0,
+      "lastMessage": "This format is already saved. Open it from your Library."
+    },
+    {
+      "name": "offline_network_fallback",
+      "networkRequestsOnOfflineLaunch": 1,
+      "sourceAfterLocalFailure": "https://example.com/video.mp4"
+    },
+    {
+      "name": "pre_ready_time_update_erases_resume",
+      "expectedPosition": 37,
+      "actualPosition": 37,
+      "playing": true
+    }
+  ]
+}

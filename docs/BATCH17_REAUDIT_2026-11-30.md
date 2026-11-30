@@ -92,3 +92,16 @@ The [LibreTube nightly page](https://github.com/libre-tube/LibreTube/releases/ta
 5. Continue the previously documented media-engine/live/captions/background/export/account milestones. Successful native compilation is not their completion.
 
 No production fixes are included in this audit. [Machine-readable evidence](audit-evidence/2026-11-30-batch17.json) records the observations without signed media URLs or request tokens.
+
+## Remediation — batch 18
+
+The four additional findings above are corrected in the subsequent implementation:
+
+| Finding | Correction | Regression evidence |
+| --- | --- | --- |
+| B17-01 | `0123af6`: bounded home/search phases return ready cards before the outer deadline, abort unfinished categories and exclude late results from cache | Ready cards survive a stalled category; caller cancellation still rejects; stalled home leaves time for discovery |
+| B17-02 | `3d3a1a5`: rejected audio lookup retains its error while trying a compatible processing plan; prequeue requests share a screen-owned AbortSignal | Recovery queues after lookup rejection; absent/failed recovery preserves the original error; navigation starts no late recovery |
+| B17-03 | `9863241`: each native transfer gets a callback generation, invalidated before retirement/replacement | Late progress cannot poison unknown-size replacements or fresh retries after ignored Range |
+| B17-04 | `9863241`: terminal/replaced SDK tasks use public disposal; native cleanup failures after listener removal do not invalidate valid media | Actual installed SDK JS leaves zero subscriptions after completion, error or replacement; cancellation retains ownership through cleanup |
+
+**234 full-suite cases pass**. The original diagnostic now retains the ready discovery card, queues the configured audio fallback, completes both replacement controls, and records zero retained subscriptions after three completed transfers. A fresh host discovery request returned 58 cards in 3.5 seconds. No phone acceptance is claimed, and the older five catalogue/reset/offline scenarios still reproduce. See the [batch 18 evidence](audit-evidence/2026-11-30-batch18.json). Compilation/packaging of the new commits is delegated to GitHub Actions; the preceding source `4defcb8` is now confirmed successfully packaged.

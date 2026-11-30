@@ -268,3 +268,11 @@ Verification: **219 regression cases pass**. Both controlled audits run; unknown
 The [post-implementation audit](BATCH17_REAUDIT_2026-11-30.md) reviews `4defcb8`. All **219 regression cases pass**; a fresh host request returns 58 All discovery cards, two comments pages work, and both native adapter variants compile in CI. APK assembly is still pending at the observation recorded in the report. The advisory probe's real result remains 1/15 despite its green advisory job conclusion.
 
 A new diagnostic reproduces four additional gaps: stalled discovery loses settled cards at the shared deadline; a rejected audio refresh bypasses the native fallback; a late old progress event poisons an unknown-size replacement; and completed native SDK JS tasks retain progress subscriptions. The five older catalogue/reset/offline cases remain reproduced. Native output execution/duration/quality and physical release acceptance are unverified. This follow-up adds evidence and diagnostics only, not app fixes.
+
+## Batch 18 — Correct the four batch-17 audit failures
+
+`0123af6` retains timely category results under a stalled request while preserving explicit cancellation and preventing late cache publication. `3d3a1a5` tries compatible audio recovery after a rejected standalone lookup, retains the original error when recovery cannot succeed, and aborts prequeue lookup on navigation. `9863241` adds native-transfer callback generations and explicitly retires terminal/replaced legacy SDK tasks, retaining destination ownership during cleanup.
+
+**234 workspace regressions pass**, including 15 new cases and integration tests using the installed Expo FileSystem SDK's actual JS implementation with controlled native I/O. All four original adverse sequences now show corrected outcomes. Fresh host discovery returns 58 cards in 3.5 seconds. The [audit remediation table](BATCH17_REAUDIT_2026-11-30.md#remediation--batch-18) links each correction and its limits.
+
+No local app build/typecheck ran. The preceding `4defcb8` CI run `46469324399` has now packaged successfully, but predates this batch. New compilation/packaging and physical processing/output validation remain required. The five older catalogue/reset/offline cases remain visible in the diagnostic and are not claimed fixed by native-transfer generations.
