@@ -101,6 +101,10 @@ function playerFixture(t, { audioFallback = null, localUri } = {}) {
           currentDownloads = [item, ...currentDownloads.filter(d => d.fileName !== item.fileName)];
           return lease;
         },
+        startDownloadJob: async (lease, options) => {
+          if (leases.get(lease.fileName)?.lease !== lease) throw new Error('This download no longer owns its destination.');
+          transfers.push(options); return {};
+        },
         updateDownloadJob: (lease, progress, status) => {
           if (leases.get(lease.fileName)?.lease !== lease) return false;
           currentDownloads = currentDownloads.map(d => d.fileName === lease.fileName ? { ...d, progress, status } : d);

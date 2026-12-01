@@ -63,7 +63,7 @@ export default function PlayerScreen() {
   const {
     likedVideoIds, savedVideoIds, history, playlists, downloads,
     toggleLike, toggleSave, recordHistory, addVideoToPlaylist, removeVideoFromPlaylist,
-    getDownloadEpoch, beginDownload, updateDownloadJob, completeDownloadJob, removeDownload,
+    getDownloadEpoch, beginDownload, startDownloadJob, updateDownloadJob, completeDownloadJob, removeDownload,
     isSubscribed, toggleSubscription,
   } = useAppContext();
   const videoId = Array.isArray(id) ? id[0] : id;
@@ -574,7 +574,7 @@ export default function PlayerScreen() {
       lease = job;
       if (controller.signal.aborted || downloadLookup.current !== generation) { updateDownloadJob(job, 0, 'failed'); return; }
       queued = true;
-      await DownloadManager.start({
+      await startDownloadJob(job, {
         ...transfer, videoId, fileName,
         recoverSource: !transfer.processing && targetFormat === 'audio' && extension === 'm4a'
           ? (_status, signal) => resolveAudioFallback(videoId, liveVideo.nativePlaybackCandidates, fileName, signal) : undefined,

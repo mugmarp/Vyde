@@ -113,3 +113,16 @@ test('Library clear-downloads returns false and retains failed removals',async()
  const f=providerFixture({deleteOperation:async()=>{throw Error('disk busy');}}),c=await ready(f);c.addDownload({...item,status:'completed',uri:'file:///safe'});
  assert.equal(await c.clearDownloads(),false);assert.equal((await f.render()).downloads[0].uri,'file:///safe');
 });
+
+test('native start rechecks ownership/reset and repeated starts share one task',async()=>{
+ let starts=0;const reset=deferred(),entered=deferred(),f=providerFixture({
+  startOperation:async options=>{starts++;return {videoId:options.videoId};},
+  writeOperation:async method=>{if(method==='resetAllLocalData'){entered.resolve();await reset.promise;}},
+ }),c=await ready(f),options={videoId:'fixture',fileName:'fixture.mp4',uri:'https://example.com/video'};
+ const job=await c.beginDownload(item,c.getDownloadEpoch());c.clearLocalData();await entered.promise;
+ await assert.rejects(c.startDownloadJob(job,options),/being cleared/);assert.equal(starts,0);
+ reset.resolve();await flush(f);await assert.rejects(c.startDownloadJob(job,options),/no longer owns/);
+ const next=await c.beginDownload(item,c.getDownloadEpoch());const first=c.startDownloadJob(next,options),second=c.startDownloadJob(next,options);
+ assert.equal(first,second);await first;assert.equal(starts,1);
+ await assert.rejects(c.startDownloadJob(next,{...options,fileName:'different.mp4'}),/no longer owns/);
+});

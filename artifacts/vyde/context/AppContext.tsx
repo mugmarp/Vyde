@@ -49,7 +49,7 @@ export interface DownloadLease {
   readonly fileName: string;
   readonly generation: number;
 }
-type DownloadOperation = { kind: 'job'; lease: DownloadLease } | { kind: 'delete'; promise?: Promise<boolean> };
+type DownloadOperation = { kind: 'job'; lease: DownloadLease; start?: Promise<DownloadManager.DownloadTask> } | { kind: 'delete'; promise?: Promise<boolean> };
 
 interface AppContextType {
   playlists: Playlist[];
@@ -70,6 +70,7 @@ interface AppContextType {
   addDownload: (item: Omit<OfflineDownloadItem, 'downloadedAt'>) => boolean;
   getDownloadEpoch: () => number;
   beginDownload: (item: Omit<OfflineDownloadItem, 'downloadedAt'>, epoch: number, signal?: AbortSignal) => Promise<DownloadLease>;
+  startDownloadJob: (lease: DownloadLease, options: DownloadManager.DownloadStartOptions) => Promise<DownloadManager.DownloadTask>;
   updateDownloadJob: (lease: DownloadLease, progress: number, status: Exclude<OfflineDownloadItem['status'], 'completed'>) => boolean;
   completeDownloadJob: (lease: DownloadLease, uri: string, sizeBytes?: number) => boolean;
   removeDownload: (videoId: string, fileName?: string) => Promise<boolean>;
@@ -447,6 +448,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const startDownloadJob = useCallback((lease: DownloadLease, options: DownloadManager.DownloadStartOptions): Promise<DownloadManager.DownloadTask> => {
+    const operation = downloadOperations.current.get(lease.fileName);
+    if (operation?.kind !== 'job' || operation.lease !== lease || options.fileName !== lease.fileName) return Promise.reject(new Error('This download no longer owns its destination.'));
+    if (operation.start) return operation.start;
+    if (resettingDownloads.current) return Promise.reject(new Error('Local data is being cleared. Please retry the download.'));
+    // No await separates the ownership check from native reservation. Repeated
+    // starts with the same lease share one native task/setup promise.
+    operation.start = DownloadManager.start(options);
+    return operation.start;
+  }, []);
+
   const updateDownloadJob = useCallback((lease: DownloadLease, progress: number, status: Exclude<OfflineDownloadItem['status'], 'completed'>) => {
     if (!ownsDownload(lease)) return false;
     setDownloads(prev => prev.map(d => storedDownloadFileName(d) === lease.fileName ? { ...d, progress, status } : d));
@@ -579,7 +591,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     addVideoToPlaylist,
     removeVideoFromPlaylist,
     deletePlaylist,
-    addDownload, getDownloadEpoch, beginDownload, updateDownloadJob, completeDownloadJob,
+    addDownload, getDownloadEpoch, beginDownload, startDownloadJob, updateDownloadJob, completeDownloadJob,
     removeDownload,
     updateDownloadProgress,
     subscriptions,
@@ -593,7 +605,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     playlists, likedVideoIds, savedVideoIds, history, downloads, videoCatalog, hydrated, storageError,
     subscriptions, isSubscribed, toggleSubscription, googleUser, disconnectGoogle,
     toggleLike, toggleSave, recordHistory, createPlaylist, addVideoToPlaylist,
-    removeVideoFromPlaylist, deletePlaylist, addDownload, getDownloadEpoch, beginDownload, updateDownloadJob, completeDownloadJob, removeDownload, updateDownloadProgress,
+    removeVideoFromPlaylist, deletePlaylist, addDownload, getDownloadEpoch, beginDownload, startDownloadJob, updateDownloadJob, completeDownloadJob, removeDownload, updateDownloadProgress,
     clearHistory, clearLocalData, clearDownloads,
   ]);
 
