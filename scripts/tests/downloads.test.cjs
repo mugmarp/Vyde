@@ -311,3 +311,14 @@ test('retired resume progress cannot poison a fresh restart after ignored Range'
  f.transfers[1].complete(200,40,{'Content-Length':'40'});await resumed;
  assert.equal(f.completions.length,1);assert.equal(f.errors.length,0);
 });
+
+test('catalogue inspection distinguishes missing/empty files and propagates I/O errors',async()=>{
+ const f=downloadFixture();assert.equal((await f.manager.inspectDownload('fixture.mp4')).exists,false);
+ f.files.set(f.manager.localUri('fixture.mp4'),0);assert.equal((await f.manager.inspectDownload('fixture.mp4')).size,0);
+ f.native.getInfoAsync=async()=>{throw Error('disk denied');};await assert.rejects(f.manager.inspectDownload('fixture.mp4'),/disk denied/);
+});
+
+test('a directory is never treated as a repairable media file',async()=>{
+ const f=downloadFixture();f.native.getInfoAsync=async()=>({exists:true,isDirectory:true});
+ await assert.rejects(f.manager.inspectDownload('fixture.mp4'),/directory/);
+});

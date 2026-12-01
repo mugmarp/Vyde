@@ -97,6 +97,13 @@ export function localUri(fileName: string): string {
   return `${DOWNLOADS_DIR}${fileName}`;
 }
 
+/** Strict catalogue reconciliation: I/O failures are not "missing file". */
+export async function inspectDownload(fileName: string): Promise<{ exists: boolean; size?: number }> {
+  const info = await FileSystem.getInfoAsync(localUri(fileName));
+  if (info.exists && info.isDirectory) throw new Error('The download destination is a directory.');
+  return info.exists ? { exists: true, size: info.size } : { exists: false };
+}
+
 /**
  * Checks whether a downloaded file actually exists on disk.
  */
