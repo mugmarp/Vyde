@@ -1,0 +1,134 @@
+{
+  "date": "2026-12-01",
+  "timezone": "Africa/Kampala",
+  "sourceCommit": "ea11190",
+  "regressions": {
+    "passed": 257,
+    "failed": 0
+  },
+  "nativeAcceptance": false,
+  "durableJobRecovery": false,
+  "lifecycle": [
+    {
+      "name": "delete_new_transfer_race",
+      "lockReleasedWhileDeletePending": false,
+      "replacementBlockedWhileDeletePending": true,
+      "newTransferReportedComplete": false,
+      "newFileBeforeOldDeletion": false,
+      "newFileAfterOldDeletion": false
+    },
+    {
+      "name": "replacement_record_lost",
+      "recordsAfterOldRemoval": 0,
+      "replacementAccepted": false
+    },
+    {
+      "name": "reset_concurrent_asset",
+      "recordsAfterReset": 0,
+      "concurrentAddAccepted": false,
+      "newFileIncludedInDeletion": false
+    },
+    {
+      "name": "wrong_response_mime",
+      "destination": "fixture.mp4",
+      "actualResponseMime": "audio/webm",
+      "completed": 0,
+      "errors": [
+        "The server returned audio/webm instead of video/mp4."
+      ]
+    },
+    {
+      "name": "invalid_hydration_completion",
+      "status": "failed",
+      "uri": null,
+      "progress": 0
+    },
+    {
+      "name": "resume_200_appended_prefix",
+      "freshRetryStarted": true,
+      "fullSizeOriginallyUnknown": true,
+      "headerResponseBytes": 20,
+      "assembledFileBytes": 20,
+      "reportedComplete": 1
+    },
+    {
+      "name": "completed_during_lookup",
+      "newTransferStartedDespiteCurrentCompletedRecord": false,
+      "recordsQueued": 0
+    },
+    {
+      "name": "stale_completed_record_blocks_retry",
+      "transfers": 1
+    },
+    {
+      "name": "offline_network_fallback",
+      "networkRequestsOnOfflineLaunch": 0,
+      "sourceAfterLocalFailure": "file:///offline.mp4"
+    },
+    {
+      "name": "pre_ready_time_update_erases_resume",
+      "expectedPosition": 37,
+      "actualPosition": 37,
+      "playing": true
+    }
+  ],
+  "batch17": [
+    {
+      "name": "stalled_discovery_discards_ready_items",
+      "readyItems": 1,
+      "returned": 1
+    },
+    {
+      "name": "rejected_audio_lookup_bypasses_processing_fallback",
+      "compatibleFallbackConfigured": true,
+      "transfers": 1,
+      "recordsQueued": 1
+    },
+    {
+      "name": "replacement_progress_ownership",
+      "staleEvent": false,
+      "completed": 1,
+      "processingCalls": 1,
+      "errors": []
+    },
+    {
+      "name": "replacement_progress_ownership",
+      "staleEvent": true,
+      "completed": 1,
+      "processingCalls": 1,
+      "errors": []
+    },
+    {
+      "name": "completed_transfer_subscription_retention",
+      "completions": 3,
+      "retainedSubscriptions": 0,
+      "lastDestinationActive": false,
+      "retainedEvenAfterCompletedTaskCancel": false
+    }
+  ],
+  "core": [
+    {
+      "name": "expired_playback_source",
+      "expiredSourcePassedToNativePlayer": true
+    },
+    {
+      "name": "audio_only_playback",
+      "sourcePassedToNativePlayer": null
+    },
+    {
+      "name": "unrecognized_search_schema",
+      "rejectedUnknownSchema": true
+    },
+    {
+      "name": "related_metadata_blocks_ready_media",
+      "nextStarted": true,
+      "playbackResolutionPendingUntilRelatedReturns": true
+    },
+    {
+      "name": "archived_live_and_captions",
+      "archivedVideoReportedLive": true,
+      "captionsExposed": false,
+      "unreadableRelatedReturnedAsSuccessfulEmpty": true
+    }
+  ]
+}

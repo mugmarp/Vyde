@@ -70,3 +70,17 @@ The original ten findings remain a historical snapshot. This follow-up changes f
 | R28-10 | `b5760f5`: HTTP 200 after resume discards the assembled bytes and starts a new native transfer without resume state; cancellation also owns this retry | HTTP 206 still lacks persisted entity validators; durable checkpoint/restart recovery remains open |
 
 Verification: **198 full-suite regression cases pass** (11 additional cases). The diagnostic script was updated to observe blocked replacement starts and complete the new fresh-transfer path instead of assuming the vulnerable behavior. It still reproduces R28-03, R28-04, R28-05, R28-06 and R28-09. These remain release blockers. All fixtures run against controlled native/network boundaries; none proves audible playback, download completion or offline acceptance on a phone. No local app build or typecheck ran; GitHub Actions is the compilation and packaging gate.
+
+## Catalogue/offline remediation — 1 December 2026
+
+The remaining five original controlled scenarios are addressed by batch 19 under [ADR-003](decisions/ADR-003_DOWNLOAD_OWNERSHIP.md):
+
+| Finding | Corrected behavior |
+| --- | --- |
+| R28-03 | Deletion owns the catalogue asset through native cleanup and record removal. Conflicting replacement starts are rejected rather than accepted and erased. |
+| R28-04 | A shared reset epoch/barrier blocks new jobs and stale lookups; after database success, reset deletes the current catalogue, including completions during the database wait. Database failure preserves existing owned data. |
+| R28-05 | Source lookup submits to an authoritative, atomic reservation with disk inspection and a native-start ownership check; it does not rely on a captured React array. |
+| R28-06 | An absent/empty completed file can be repaired; inspection errors are reported rather than treated as missing, and existing completed files prevent duplicates. |
+| R28-09 | Local routes start no extraction/comments requests or remote artwork and cannot silently select remote media. Play online is an explicit navigation. |
+
+These are controlled session-lifecycle corrections, not native playback acceptance or durable process-death recovery. Other core-audit findings around the extraction/media engine, live/caption support, persisted jobs and full output validation remain open. The Settings confirmation now discloses downloaded-file deletion; Library clear-downloads uses the same reset isolation.
