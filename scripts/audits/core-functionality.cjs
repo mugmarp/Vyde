@@ -40,11 +40,15 @@ const log = (name, result) => console.log(JSON.stringify({ name, ...result }));
   const extracting = player.extractPlayer('fixture1234').then(value => { resolved = true; return value; });
   await settle(); await settle();
   log('related_metadata_blocks_ready_media', { nextStarted, playbackResolutionPendingUntilRelatedReturns: !resolved });
-  related.resolve({ contents: { futureRelatedRenderer: { videos: ['unreadable'] } } });
   const details = await extracting;
+  const readingRelated = player.extractRelatedVideos('fixture1234');
+  related.resolve({ contents: { futureRelatedRenderer: { videos: ['unreadable'] } } });
+  let relatedRejected = false;
+  try { await readingRelated; } catch { relatedRejected = true; }
   log('archived_live_and_captions', {
     archivedVideoReportedLive: details.livestream,
     captionsExposed: Object.keys(details).some(key => /caption|subtitle/i.test(key)),
-    unreadableRelatedReturnedAsSuccessfulEmpty: details.relatedVideos.length === 0,
+    liveState: details.liveState,
+    unreadableRelatedRejected: relatedRejected,
   });
 })().catch(error => { console.error(error.stack); process.exitCode = 1; });

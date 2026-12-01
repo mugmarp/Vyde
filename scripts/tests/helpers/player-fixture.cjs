@@ -4,7 +4,7 @@ const { createLoader, deferred, settle } = require("./load-typescript.cjs");
 function playerFixture(t, { audioFallback = null, localUri } = {}) {
   let currentDownloads = [], epoch = 0, fileExists = true;
   const leases = new Map();
-  const fallbackRequests = [], navigations = [], commentRequests = [];
+  const fallbackRequests = [], navigations = [], commentRequests = [], relatedRequests = [];
   const transfers = [],
     records = [],
     alerts = [];
@@ -43,6 +43,11 @@ function playerFixture(t, { audioFallback = null, localUri } = {}) {
       return (refs[rc++] ??= { current: initial });
     },
     useCallback: (fn) => fn,
+    useMemo: (fn, deps) => {
+      const slot = hooks.useRef(null);
+      if (!slot.current || deps.some((value, index) => !Object.is(value, slot.current.deps[index]))) slot.current = { deps, value: fn() };
+      return slot.current.value;
+    },
     useEffect(fn, deps) {
       const i = ec++,
         previous = effects[i];
@@ -130,6 +135,7 @@ function playerFixture(t, { audioFallback = null, localUri } = {}) {
         requests.push(d);
         return d.promise;
       },
+      fetchYouTubeRelated: (id, options) => { const d = deferred(); d.videoId = id; d.options = options; relatedRequests.push(d); return d.promise; },
       fetchYouTubeComments: async (...args) => { commentRequests.push(args); return { items: [], commentCount: 0 }; },
     },
     "@/services/download/audioFallback": { resolveAudioFallback: async (...args) => { fallbackRequests.push(args); return typeof audioFallback === "function" ? audioFallback(...args) : audioFallback; } },
@@ -228,7 +234,7 @@ function playerFixture(t, { audioFallback = null, localUri } = {}) {
     flush,
     players,
     transfers,
-    navigations, commentRequests,
+    navigations, commentRequests, relatedRequests,
     fallbackRequests,
     records,
     alerts,

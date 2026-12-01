@@ -15,7 +15,7 @@ const hls = {
   qualityLabel: "Auto",
 };
 
-for (const initial of [[hls], [{ ...mp4, expiresAt: 1 }]]) {
+for (const initial of [[hls], [{ ...mp4, expiresAt: 1 }, hls]]) {
   test(`download refreshes ${initial[0].contentType === "hls" ? "HLS-only" : "expired"} sources without replacing playback`, async (t) => {
     const f = playerFixture(t);
     await f.resolve(initial);

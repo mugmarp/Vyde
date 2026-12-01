@@ -25,6 +25,11 @@ function fixture(t) {
     },
     useEffect: () => {},
     useCallback: (fn) => fn,
+    useMemo: (fn, deps) => {
+      const slot = hooks.useRef(null);
+      if (!slot.current || deps.some((value, index) => !Object.is(value, slot.current.deps[index]))) slot.current = { deps, value: fn() };
+      return slot.current.value;
+    },
   };
   let lastSource, player, gesture;
   const players = [];

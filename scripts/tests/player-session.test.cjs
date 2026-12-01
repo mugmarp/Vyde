@@ -113,3 +113,48 @@ for (const replacement of ['fallback', 'quality']) {
     assert.equal(f.current.playing, true);
   });
 }
+
+test('related loading and failure do not block playback or refetch media',async t=>{
+ const f=playerFixture(t);await f.resolve(sources);assert.equal(f.relatedRequests.length,1);
+ f.current.emit('statusChange',{status:'readyToPlay'});f.pressPlay();assert.equal(f.current.playing,true);
+ f.relatedRequests[0].reject(new Error('Related unavailable'));await f.flush();
+ assert.equal(f.current.playing,true);assert.equal(f.requests.length,1);
+ f.find(n=>n.props?.accessibilityLabel==='Retry related videos').props.onPress();f.render();
+ assert.equal(f.relatedRequests.length,2);assert.equal(f.requests.length,1);
+});
+
+test('known expired sources never reach native playback and audio-only responses are usable',async t=>{
+ const expired=playerFixture(t);await expired.resolve([{...sources[0],expiresAt:1}]);assert.equal(expired.current.source,null);
+ const audio=playerFixture(t);await audio.resolve([{uri:'https://example.com/audio',contentType:'audio',qualityLabel:'Audio'}]);
+ assert.equal(audio.current.source.uri,'https://example.com/audio');audio.current.emit('statusChange',{status:'readyToPlay'});audio.pressPlay();assert.equal(audio.current.playing,true);
+});
+
+test('expiry error refreshes sources once within cooldown and preserves position and play intent',async t=>{
+ const f=playerFixture(t),first={...sources[0],expiresAt:Date.now()+60000};await f.resolve([first]);
+ f.current.emit('statusChange',{status:'readyToPlay'});f.pressPlay();f.current.currentTime=37;
+ first.expiresAt=1;f.current.emit('statusChange',{status:'error'});f.render();assert.equal(f.requests.length,2);
+ const next={...sources[1],expiresAt:Date.now()+60000};await f.resolve([next]);f.current.emit('statusChange',{status:'readyToPlay'});f.render();
+ assert.equal(f.current.currentTime,37);assert.equal(f.current.playing,true);assert.equal(f.relatedRequests.length,1);
+ next.expiresAt=1;f.current.emit('statusChange',{status:'error'});f.render();assert.equal(f.requests.length,2);
+});
+
+test('source error skips an alternative which expired after resolution',async t=>{
+ const f=playerFixture(t),second={...sources[1],expiresAt:Date.now()+60000};
+ await f.resolve([sources[0],second,{...sources[1],uri:'https://example.com/third'}]);second.expiresAt=1;
+ f.current.emit('statusChange',{status:'error'});f.render();assert.equal(f.current.source.uri,'https://example.com/third');
+});
+
+test('expired quality selection resolves fresh media rather than opening its stale URL',async t=>{
+ const f=playerFixture(t),second={...sources[1],expiresAt:Date.now()+60000};await f.resolve([sources[0],second]);
+ f.current.emit('statusChange',{status:'readyToPlay'});f.current.currentTime=23;second.expiresAt=1;
+ f.chooseQuality('720p');assert.equal(f.requests.length,2);assert.notEqual(f.current.source?.uri,second.uri);
+ await f.resolve([sources[1]]);f.current.emit('statusChange',{status:'readyToPlay'});assert.equal(f.current.currentTime,23);assert.equal(f.current.playing,false);
+});
+
+test('related metadata is cancelled on navigation and late cards cannot populate the next video',async t=>{
+ const f=playerFixture(t);await f.resolve(sources);const old=f.relatedRequests[0];f.route.id='nextvideo12';f.render();
+ assert.equal(old.options.signal.aborted,true);old.resolve([{id:'oldrelated1',title:'Old related',thumbnail:'https://example.com/old'}]);await f.flush();
+ assert.equal(f.find(n=>n.props?.children==='Old related'),undefined);
+ f.relatedRequests[1].resolve([{id:'newrelated1',title:'New related',thumbnail:'https://example.com/new'}]);await f.flush();
+ assert.ok(f.find(n=>n.props?.children==='New related'));
+});

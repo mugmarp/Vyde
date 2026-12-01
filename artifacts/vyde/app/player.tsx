@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   ActivityIndicator, Alert, Modal, View, Text, ScrollView, TouchableOpacity,
   StyleSheet, Dimensions, Animated, Platform, Linking, Share, PanResponder,
@@ -10,11 +10,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppContext, DownloadLease } from '@/context/AppContext';
-import { LiveComment, NativePlaybackSource, fetchYouTubeComments, fetchYouTubeVideo } from '@/api/youtube';
+import { LiveComment, LiveVideo, NativePlaybackSource, fetchYouTubeComments, fetchYouTubeRelated, fetchYouTubeVideo } from '@/api/youtube';
 import { resolveAudioFallback } from '@/services/download/audioFallback';
 import * as DownloadManager from '@/services/download/downloadManager';
 import * as Haptics from 'expo-haptics';
-import { selectDownloadSource, storedDownloadFileName } from '@/domain/download';
+import { selectPlaybackCandidates, isFreshRemoteSource } from '@/domain/playback';
+import { selectDownloadSource } from '@/domain/download';
 
 const C = {
   bg: '#050507', elevated: '#0C0C12', hover: '#161620',
@@ -71,6 +72,10 @@ export default function PlayerScreen() {
   const offlineUri = typeof routeLocalUri === 'string' && routeLocalUri.startsWith('file:///') ? routeLocalUri : null;
   const playOnline = () => router.replace({ pathname: '/player', params: { id: videoId, title: routeTitle, channel: routeChannel, thumbnail: routeThumbnail } });
   const [liveVideo, setLiveVideo] = useState<Awaited<ReturnType<typeof fetchYouTubeVideo>> | null>(null);
+  const [relatedVideos, setRelatedVideos] = useState<LiveVideo[]>([]);
+  const [relatedLoading, setRelatedLoading] = useState(false);
+  const [relatedError, setRelatedError] = useState<string | null>(null);
+  const [relatedRetry, setRelatedRetry] = useState(0);
   const [comments, setComments] = useState<LiveComment[]>([]);
   const [commentCount, setCommentCount] = useState<number | null>(null);
   const [commentsLoading, setCommentsLoading] = useState(true);
@@ -113,7 +118,7 @@ export default function PlayerScreen() {
     if (hudTimer.current) clearTimeout(hudTimer.current);
     hudTimer.current = setTimeout(() => setHud(null), 1200);
   };
-  const upNext = offlineOnly ? [] : liveVideo?.relatedVideos ?? [];
+  const upNext = offlineOnly ? [] : relatedVideos;
 
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -127,6 +132,8 @@ export default function PlayerScreen() {
     playbackIntent.current = { videoId, shouldPlay: false, position: 0, restorePosition: false };
   }
   const lastProgressSavedAt = useRef(0);
+  const expiryRecovery = useRef({ videoId, lastAt: 0 });
+  if (expiryRecovery.current.videoId !== videoId) expiryRecovery.current = { videoId, lastAt: 0 };
   const panStartX = useRef(0);
   const panStartY = useRef(0);
   const initialBrightness = useRef(1.0);
@@ -178,30 +185,10 @@ export default function PlayerScreen() {
   const isLiked = !!videoId && likedVideoIds.includes(videoId);
   const isSaved = !!videoId && savedVideoIds.includes(videoId);
 
-  // Filter for valid playback candidates with audio (HLS and progressive MP4)
-  const fullCandidates = (liveVideo?.nativePlaybackCandidates ?? []).filter(candidate => {
-    try {
-      return (
-        new URL(candidate.uri).protocol === 'https:' &&
-        (candidate.contentType === 'hls' || candidate.contentType === 'progressive')
-      );
-    } catch {
-      return false;
-    }
-  });
-
-  const playbackCandidates = offlineOnly ? [] : fullCandidates.length > 0
-    ? fullCandidates
-    : (liveVideo?.nativePlaybackCandidates ?? []).filter(c => {
-        try {
-          return new URL(c.uri).protocol === 'https:' && c.contentType === 'adaptive-video';
-        } catch {
-          return false;
-        }
-      }).map(c => ({
-        ...c,
-        qualityLabel: `${c.qualityLabel} (No Audio)`,
-      }));
+  // Freeze source eligibility for each resolved set; incidental progress renders
+  // must not change candidate indices as wall-clock time advances.
+  const playbackCandidates = useMemo(() => offlineOnly ? []
+    : selectPlaybackCandidates(liveVideo?.nativePlaybackCandidates ?? []), [liveVideo?.nativePlaybackCandidates, offlineOnly]);
   // When opened from Library offline tab, inject the local file:// URI as the top candidate
   const offlineCandidate: NativePlaybackSource[] = offlineUri
     ? [{ uri: offlineUri, contentType: 'progressive' as const, qualityLabel: 'Offline', height: undefined as number | undefined }]
@@ -245,7 +232,9 @@ export default function PlayerScreen() {
     const controller = new AbortController();
     fetchYouTubeVideo(videoId, 'playback', { signal: controller.signal })
       .then(details => {
-        if (active) setLiveVideo(details);
+        if (!active) return;
+        if (!selectPlaybackCandidates(details.nativePlaybackCandidates).length) throw new Error('No unexpired playback source is available. Retry to resolve fresh media.');
+        setLiveVideo(details);
       })
       .catch(error => {
         if (active) setDetailsError(error instanceof Error ? error.message : 'Video details could not be loaded.');
@@ -255,6 +244,20 @@ export default function PlayerScreen() {
       });
     return () => { active = false; controller.abort(); };
   }, [videoId, detailsRetryKey, offlineOnly]);
+
+  useEffect(() => {
+    setRelatedVideos([]);
+    setRelatedError(null);
+    if (offlineOnly || !videoId || !/^[\w-]{6,20}$/.test(videoId)) { setRelatedLoading(false); return; }
+    let active = true;
+    const controller = new AbortController();
+    setRelatedLoading(true);
+    fetchYouTubeRelated(videoId, { signal: controller.signal })
+      .then(items => { if (active) setRelatedVideos(items); })
+      .catch(error => { if (active) setRelatedError(error instanceof Error ? error.message : 'Related videos could not be loaded.'); })
+      .finally(() => { if (active) setRelatedLoading(false); });
+    return () => { active = false; controller.abort(); };
+  }, [videoId, offlineOnly, relatedRetry]);
 
   useEffect(() => {
     const requestGeneration = ++commentsGeneration.current;
@@ -345,10 +348,17 @@ export default function PlayerScreen() {
         const time = nativePlayer.currentTime;
         if (Number.isFinite(time) && time > 0) playbackIntent.current.position = time;
         playbackIntent.current.restorePosition = true;
-        if (candidateIndex + 1 < allCandidates.length) {
-          setCandidateIndex(index => index + 1);
+        const next = allCandidates.findIndex((candidate, index) => index > candidateIndex && isFreshRemoteSource(candidate));
+        if (next !== -1) {
+          setCandidateIndex(next);
           setPlaybackError(null);
           setPosterVisible(true);
+        } else if (!offlineOnly && playbackSource && !isFreshRemoteSource(playbackSource)
+            && Date.now() - expiryRecovery.current.lastAt >= 30000) {
+          expiryRecovery.current.lastAt = Date.now();
+          setCandidateIndex(0);
+          setPlaybackError(null);
+          setDetailsRetryKey(key => key + 1);
         } else {
           setPlaybackError(event.error?.message ?? 'Native playback could not start.');
         }
@@ -384,7 +394,7 @@ export default function PlayerScreen() {
       playingSubscription.remove();
       timeSubscription.remove();
     };
-  }, [nativePlayer, playbackSource?.uri, candidateIndex, allCandidates.length, videoId, liveVideo, recordHistory]);
+  }, [nativePlayer, playbackSource?.uri, candidateIndex, allCandidates.length, videoId, liveVideo, recordHistory, offlineOnly]);
 
   useEffect(() => {
     setProgress(0);
@@ -949,6 +959,15 @@ export default function PlayerScreen() {
         {/* Up Next */}
         <View style={ps.section}>
           <Text style={ps.sectionLabel}>Up Next</Text>
+          {!offlineOnly && relatedLoading && <Text style={ps.commentText}>Loading related videos…</Text>}
+          {!offlineOnly && relatedError && (
+            <View style={ps.retryPanel}>
+              <Text style={ps.commentText}>{relatedError}</Text>
+              <TouchableOpacity onPress={() => setRelatedRetry(value => value + 1)} accessibilityLabel="Retry related videos" style={ps.retryButton}>
+                <Text style={ps.retryButtonText}>Retry related videos</Text>
+              </TouchableOpacity>
+            </View>
+          )}
           {upNext.map(v => (
             <TouchableOpacity key={v.id} style={ps.upNextRow} activeOpacity={0.8} onPress={() => router.push({
               pathname: '/player',
@@ -1087,6 +1106,12 @@ export default function PlayerScreen() {
                         playbackIntent.current.position = nativePlayer.currentTime;
                       }
                       playbackIntent.current.restorePosition = true;
+                      if (!offlineOnly && !isFreshRemoteSource(candidate)) {
+                        setCandidateIndex(0);
+                        setDetailsRetryKey(key => key + 1);
+                        setQualityPickerOpen(false);
+                        return;
+                      }
                       setCandidateIndex(idx);
                       setQualityPickerOpen(false);
                       void Haptics.selectionAsync();
