@@ -70,7 +70,7 @@ export default function SettingsScreen() {
   const confirmClearLocalData = () => {
     Alert.alert(
       'Clear all Vyde data?',
-      'This permanently removes local likes, saves, playlists, watch history, subscribed channels, and cached data from this device.',
+      'This permanently removes local likes, saves, playlists, watch history, subscribed channels, downloaded files, and cached data from this device.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Clear all data', style: 'destructive', onPress: clearLocalData },
@@ -108,7 +108,7 @@ export default function SettingsScreen() {
           <Row
             icon="trash-outline"
             label="Clear all Vyde data"
-            detail="Removes local likes, saves, playlists, subscriptions, and history."
+            detail="Removes local likes, saves, playlists, subscriptions, history, and downloaded files."
             onPress={confirmClearLocalData}
           />
           {storageError && (

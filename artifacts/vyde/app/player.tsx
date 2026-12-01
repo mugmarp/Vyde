@@ -9,7 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAppContext } from '@/context/AppContext';
+import { useAppContext, DownloadLease } from '@/context/AppContext';
 import { LiveComment, NativePlaybackSource, fetchYouTubeComments, fetchYouTubeVideo } from '@/api/youtube';
 import { resolveAudioFallback } from '@/services/download/audioFallback';
 import * as DownloadManager from '@/services/download/downloadManager';
@@ -63,10 +63,13 @@ export default function PlayerScreen() {
   const {
     likedVideoIds, savedVideoIds, history, playlists, downloads,
     toggleLike, toggleSave, recordHistory, addVideoToPlaylist, removeVideoFromPlaylist,
-    addDownload, removeDownload, updateDownloadProgress,
+    getDownloadEpoch, beginDownload, updateDownloadJob, completeDownloadJob, removeDownload,
     isSubscribed, toggleSubscription,
   } = useAppContext();
   const videoId = Array.isArray(id) ? id[0] : id;
+  const offlineOnly = !!routeLocalUri;
+  const offlineUri = typeof routeLocalUri === 'string' && routeLocalUri.startsWith('file:///') ? routeLocalUri : null;
+  const playOnline = () => router.replace({ pathname: '/player', params: { id: videoId, title: routeTitle, channel: routeChannel, thumbnail: routeThumbnail } });
   const [liveVideo, setLiveVideo] = useState<Awaited<ReturnType<typeof fetchYouTubeVideo>> | null>(null);
   const [comments, setComments] = useState<LiveComment[]>([]);
   const [commentCount, setCommentCount] = useState<number | null>(null);
@@ -110,7 +113,7 @@ export default function PlayerScreen() {
     if (hudTimer.current) clearTimeout(hudTimer.current);
     hudTimer.current = setTimeout(() => setHud(null), 1200);
   };
-  const upNext = liveVideo?.relatedVideos ?? [];
+  const upNext = offlineOnly ? [] : liveVideo?.relatedVideos ?? [];
 
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -187,7 +190,7 @@ export default function PlayerScreen() {
     }
   });
 
-  const playbackCandidates = fullCandidates.length > 0
+  const playbackCandidates = offlineOnly ? [] : fullCandidates.length > 0
     ? fullCandidates
     : (liveVideo?.nativePlaybackCandidates ?? []).filter(c => {
         try {
@@ -200,8 +203,8 @@ export default function PlayerScreen() {
         qualityLabel: `${c.qualityLabel} (No Audio)`,
       }));
   // When opened from Library offline tab, inject the local file:// URI as the top candidate
-  const offlineCandidate: NativePlaybackSource[] = routeLocalUri
-    ? [{ uri: routeLocalUri, contentType: 'progressive' as const, qualityLabel: 'Offline', height: undefined as number | undefined }]
+  const offlineCandidate: NativePlaybackSource[] = offlineUri
+    ? [{ uri: offlineUri, contentType: 'progressive' as const, qualityLabel: 'Offline', height: undefined as number | undefined }]
     : [];
   const allCandidates = [...offlineCandidate, ...playbackCandidates];
   const playbackSource = allCandidates[candidateIndex] ?? null;
@@ -229,6 +232,7 @@ export default function PlayerScreen() {
   }, [videoId]);
 
   useEffect(() => {
+    if (offlineOnly) { setLiveVideo(null); setDetailsLoading(false); setDetailsError(null); return; }
     if (!videoId || !/^[\w-]{6,20}$/.test(videoId)) {
       setDetailsLoading(false);
       setDetailsError('This video link is invalid.');
@@ -250,7 +254,7 @@ export default function PlayerScreen() {
         if (active) setDetailsLoading(false);
       });
     return () => { active = false; controller.abort(); };
-  }, [videoId, detailsRetryKey]);
+  }, [videoId, detailsRetryKey, offlineOnly]);
 
   useEffect(() => {
     const requestGeneration = ++commentsGeneration.current;
@@ -259,6 +263,7 @@ export default function PlayerScreen() {
     setCommentsDisabled(false);
     setCommentsLoadingMore(false);
     setCommentsPageError(null);
+    if (offlineOnly) { setComments([]); setCommentCount(null); setCommentsLoading(false); setCommentsError(null); return; }
     if (!videoId || !/^[\w-]{6,20}$/.test(videoId)) {
       setCommentsLoading(false);
       setCommentsError('This video link is invalid.');
@@ -287,10 +292,10 @@ export default function PlayerScreen() {
       active = false;
       if (commentsGeneration.current === requestGeneration) ++commentsGeneration.current;
     };
-  }, [videoId, commentsRetryKey]);
+  }, [videoId, commentsRetryKey, offlineOnly]);
 
   const loadMoreComments = async () => {
-    if (!videoId || !commentsNextPage || commentsPagePending.current) return;
+    if (offlineOnly || !videoId || !commentsNextPage || commentsPagePending.current) return;
     const generation = commentsGeneration.current;
     commentsPagePending.current = true;
     setCommentsLoadingMore(true);
@@ -451,6 +456,7 @@ export default function PlayerScreen() {
       resetControlsTimer();
       return;
     }
+    if (offlineOnly) { playOnline(); return; }
     if (detailsLoading) return;
     playbackIntent.current.shouldPlay = true;
     playbackIntent.current.restorePosition = true;
@@ -463,7 +469,7 @@ export default function PlayerScreen() {
   const displayTitle = liveVideo?.title ?? routeTitle ?? 'Loading video…';
   const displayChannel = liveVideo?.channel ?? routeChannel ?? '';
   const displayDescription = liveVideo?.description ?? '';
-  const displayThumbnail = liveVideo?.thumbnail ?? routeThumbnail ?? '';
+  const displayThumbnail = offlineOnly ? (typeof routeThumbnail === 'string' && routeThumbnail.startsWith('file:///') ? routeThumbnail : '') : liveVideo?.thumbnail ?? routeThumbnail ?? '';
   const watchUrl = liveVideo?.watchUrl ?? (videoId && /^[\w-]{6,20}$/.test(videoId) ? `https://www.youtube.com/watch?v=${videoId}` : 'https://www.youtube.com');
   const channelInitials = displayChannel.trim().slice(0, 2).toUpperCase() || 'YT';
   const togglePlaylistMembership = (playlistId: string, playlistName: string, alreadyAdded: boolean) => {
@@ -485,9 +491,9 @@ export default function PlayerScreen() {
     if (isDownloaded) {
       Alert.alert(
         'Offline Media',
-        `"${displayTitle}" is stored locally on this device.`,
+        `"${displayTitle}" has saved formats in your Library. Save a format again to repair a missing file.`,
         [
-          { text: 'Download another format', onPress: () => setDownloadPickerOpen(true) },
+          { text: 'Save or repair a format', onPress: () => setDownloadPickerOpen(true) },
           { text: 'Delete saved formats', style: 'destructive', onPress: () => removeDownload(videoId) },
           { text: 'Keep', style: 'cancel' },
         ],
@@ -508,17 +514,18 @@ export default function PlayerScreen() {
       return;
     }
     const generation = downloadLookup.current;
+    const epoch = getDownloadEpoch();
+    let lease: DownloadLease | undefined;
     const controller = new AbortController();
     downloadSourceRequest.current = controller;
     downloadBusy.current = true;
     setResolvingDownload(true);
     let queued = false;
-    let destination: string | undefined;
     let failureReported = false;
     const reportFailure = (message: string) => {
       if (failureReported) return;
       failureReported = true;
-      if (queued) updateDownloadProgress(videoId, 0, 'failed', destination);
+      if (lease && !updateDownloadJob(lease, 0, 'failed')) return;
       if (downloadLookup.current === generation) {
         Alert.alert(queued ? 'Download failed' : 'Download source could not be resolved', message);
       }
@@ -557,27 +564,24 @@ export default function PlayerScreen() {
         expectedBytes: Number.isSafeInteger(size) && size > 0 ? size : undefined,
       } : fallback!;
       const fileName = DownloadManager.suggestFileName(videoId, extension);
-      destination = fileName;
-      if (DownloadManager.isActive(fileName)) throw new Error('This download is already in progress.');
-      if (downloads.some(item => item.status === 'completed' && storedDownloadFileName(item) === fileName)) {
-        throw new Error('This format is already saved. Open it from your Library.');
-      }
       const expectedBytes = transfer.expectedBytes;
       const item = {
         videoId, title: displayTitle, channel: displayChannel, thumbnail: displayThumbnail,
         duration: liveVideo.duration, format: targetFormat, fileName, mimeType,
         fileSize: !transfer.processing && expectedBytes ? `${(expectedBytes / (1024 * 1024)).toFixed(1)} MB` : undefined,
       };
-      addDownload({ ...item, status: 'queued', progress: 0 });
+      const job = await beginDownload({ ...item, status: 'queued', progress: 0 }, epoch, controller.signal);
+      lease = job;
+      if (controller.signal.aborted || downloadLookup.current !== generation) { updateDownloadJob(job, 0, 'failed'); return; }
       queued = true;
       await DownloadManager.start({
         ...transfer, videoId, fileName,
         recoverSource: !transfer.processing && targetFormat === 'audio' && extension === 'm4a'
           ? (_status, signal) => resolveAudioFallback(videoId, liveVideo.nativePlaybackCandidates, fileName, signal) : undefined,
-        onProcessing: () => updateDownloadProgress(videoId, 1, 'processing', fileName),
-        onProgress: progress => updateDownloadProgress(videoId, progress, 'downloading', fileName),
+        onProcessing: () => updateDownloadJob(job, 1, 'processing'),
+        onProgress: progress => updateDownloadJob(job, progress, 'downloading'),
         onComplete: (localUri, metadata) => {
-          addDownload({ ...item, ...(metadata ? { fileSize: `${(metadata.sizeBytes / (1024 * 1024)).toFixed(1)} MB` } : {}), status: 'completed', progress: 1, uri: localUri });
+          if (!completeDownloadJob(job, localUri, metadata?.sizeBytes)) return;
           if (downloadLookup.current === generation) {
             Alert.alert('Download complete', `"${displayTitle}" (${extension.toUpperCase()}) is now available in your Library.`);
           }
@@ -720,10 +724,10 @@ export default function PlayerScreen() {
                   onPress={togglePlayback}
                   activeOpacity={0.85}
                   accessibilityRole="button"
-                  accessibilityLabel="Retry playback in Vyde"
+                  accessibilityLabel={offlineOnly ? "Play online" : "Retry playback in Vyde"}
                 >
                   <Ionicons name="refresh" size={22} color="#fff" />
-                  <Text style={ps.playbackRetryText}>Retry playback</Text>
+                  <Text style={ps.playbackRetryText}>{offlineOnly ? "Play online" : "Retry playback"}</Text>
                 </TouchableOpacity>
               ) : (
                 <>
@@ -861,7 +865,7 @@ export default function PlayerScreen() {
         )}
         {playbackError && <Text style={[ps.commentText, { paddingHorizontal: 14, paddingVertical: 8 }]}>{playbackError}</Text>}
 
-        {(detailsError || playbackError) && (
+        {!offlineOnly && (detailsError || playbackError) && (
           <TouchableOpacity
             onPress={() => { void Linking.openURL(watchUrl); }}
             accessibilityRole="link"
@@ -869,6 +873,12 @@ export default function PlayerScreen() {
             style={{ paddingHorizontal: 14, paddingVertical: 10 }}
           >
             <Text style={{ color: C.muted, fontSize: 13 }}>Open in YouTube</Text>
+          </TouchableOpacity>
+        )}
+
+        {offlineOnly && (
+          <TouchableOpacity onPress={playOnline} accessibilityRole="button" accessibilityLabel="Play online" style={ps.retryButton}>
+            <Text style={ps.retryButtonText}>Play online</Text>
           </TouchableOpacity>
         )}
 
@@ -880,7 +890,7 @@ export default function PlayerScreen() {
         {/* Comments */}
         <View style={ps.section}>
           <Text style={ps.sectionLabel}>Comments{commentCount !== null ? ` · ${commentCount.toLocaleString()}` : ''}</Text>
-          {commentsError ? (
+          {offlineOnly ? <Text style={ps.commentText}>Comments are available when you play online.</Text> : commentsError ? (
             <View style={ps.retryPanel}>
               <Text style={ps.commentText}>{commentsError}</Text>
               <TouchableOpacity
@@ -901,7 +911,7 @@ export default function PlayerScreen() {
           ) : comments.length === 0 ? (
             <Text style={ps.commentText}>{commentsDisabled ? 'Comments are turned off for this video.' : 'No comments were returned.'}</Text>
           ) : null}
-          {comments.map(comment => (
+          {!offlineOnly && comments.map(comment => (
             <View key={comment.id} style={ps.comment}>
               {comment.thumbnail ? (
                 <Image source={{ uri: comment.thumbnail }} style={ps.commentAvatar} contentFit="cover" />
@@ -921,7 +931,7 @@ export default function PlayerScreen() {
             </View>
           ))}
           {commentsPageError && <Text accessibilityRole="alert" style={ps.commentText}>{commentsPageError}</Text>}
-          {commentsNextPage && !commentsLoading && !commentsDisabled && (
+          {!offlineOnly && commentsNextPage && !commentsLoading && !commentsDisabled && (
             <TouchableOpacity
               onPress={loadMoreComments}
               disabled={commentsLoadingMore}

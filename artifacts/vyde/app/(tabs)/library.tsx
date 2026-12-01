@@ -106,7 +106,7 @@ export default function LibraryScreen() {
   const {
     playlists, likedVideoIds, savedVideoIds, history, downloads, videoCatalog, isHydrated, storageError,
     createPlaylist, addVideoToPlaylist, removeVideoFromPlaylist, deletePlaylist,
-    removeDownload, toggleLike, toggleSave,
+    removeDownload, clearDownloads, toggleLike, toggleSave,
   } = useAppContext();
   const [tab, setTab] = useState<LibraryTab>('saved');
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
@@ -300,7 +300,7 @@ export default function LibraryScreen() {
                             text: 'Delete all',
                             style: 'destructive',
                             onPress: async () => {
-                              await Promise.all(downloads.map(d => removeDownload(d.videoId, storedDownloadFileName(d))));
+                              await clearDownloads();
                               setStorageUsedMB(await DownloadManager.totalStorageMB());
                             },
                           },

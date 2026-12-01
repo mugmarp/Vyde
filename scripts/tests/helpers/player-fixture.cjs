@@ -1,8 +1,10 @@
 const { createLoader, deferred, settle } = require("./load-typescript.cjs");
 
 // Execute the real screen and its effects, replacing only React/native boundaries.
-function playerFixture(t, { audioFallback = null } = {}) {
-  const fallbackRequests = [];
+function playerFixture(t, { audioFallback = null, localUri } = {}) {
+  let currentDownloads = [], epoch = 0, fileExists = true;
+  const leases = new Map();
+  const fallbackRequests = [], navigations = [], commentRequests = [];
   const transfers = [],
     records = [],
     alerts = [];
@@ -20,7 +22,7 @@ function playerFixture(t, { audioFallback = null } = {}) {
     tree,
     player,
     lastSource;
-  const route = { id: "abcdefghijk", title: "Example" };
+  const route = { id: "abcdefghijk", title: "Example", ...(localUri ? { localUri } : {}) };
   const noop = () => {};
   const hooks = {
     useState(initial) {
@@ -75,7 +77,7 @@ function playerFixture(t, { audioFallback = null } = {}) {
     "@expo/vector-icons": { Ionicons: "Icon" },
     "expo-router": {
       useLocalSearchParams: () => route,
-      useRouter: () => ({ back: noop }),
+      useRouter: () => ({ back: noop, replace: value => navigations.push(value) }),
     },
     "react-native-safe-area-context": {
       useSafeAreaInsets: () => ({ top: 0, bottom: 0 }),
@@ -86,10 +88,32 @@ function playerFixture(t, { audioFallback = null } = {}) {
         savedVideoIds: [],
         history: [],
         playlists: [],
-        downloads: [],
+        downloads: currentDownloads,
         isSubscribed: () => false,
         recordHistory: noop,
-        addDownload: (item) => records.push(item),
+        getDownloadEpoch: () => epoch,
+        beginDownload: async (item, requestedEpoch) => {
+          if (requestedEpoch !== epoch) throw new Error('Local data changed. Please retry the download.');
+          if (active || leases.has(item.fileName)) throw new Error('This download is already in progress.');
+          if (fileExists && currentDownloads.some(d => d.status === 'completed' && d.fileName === item.fileName)) throw new Error('This format is already saved.');
+          const lease = { fileName: item.fileName };
+          leases.set(item.fileName, { lease, item }); records.push(item);
+          currentDownloads = [item, ...currentDownloads.filter(d => d.fileName !== item.fileName)];
+          return lease;
+        },
+        updateDownloadJob: (lease, progress, status) => {
+          if (leases.get(lease.fileName)?.lease !== lease) return false;
+          currentDownloads = currentDownloads.map(d => d.fileName === lease.fileName ? { ...d, progress, status } : d);
+          if (status === 'failed') leases.delete(lease.fileName);
+          return true;
+        },
+        completeDownloadJob: (lease, uri, sizeBytes) => {
+          const owned = leases.get(lease.fileName);
+          if (owned?.lease !== lease) return false;
+          const item = { ...owned.item, uri, status: 'completed', progress: 1, ...(sizeBytes ? { fileSize: `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB` } : {}) };
+          records.push(item); currentDownloads = [item, ...currentDownloads.filter(d => d.fileName !== lease.fileName)];
+          leases.delete(lease.fileName); return true;
+        },
         updateDownloadProgress: noop,
       }),
     },
@@ -102,7 +126,7 @@ function playerFixture(t, { audioFallback = null } = {}) {
         requests.push(d);
         return d.promise;
       },
-      fetchYouTubeComments: async () => ({ items: [], commentCount: 0 }),
+      fetchYouTubeComments: async (...args) => { commentRequests.push(args); return { items: [], commentCount: 0 }; },
     },
     "@/services/download/audioFallback": { resolveAudioFallback: async (...args) => { fallbackRequests.push(args); return typeof audioFallback === "function" ? audioFallback(...args) : audioFallback; } },
     "@/services/download/downloadManager": {
@@ -194,9 +218,13 @@ function playerFixture(t, { audioFallback = null } = {}) {
   render();
   return {
     render,
+    setDownloads: value => { currentDownloads = value; },
+    setFileExists: value => { fileExists = value; },
+    resetDownloads: () => { epoch++; leases.clear(); currentDownloads = []; },
     flush,
     players,
     transfers,
+    navigations, commentRequests,
     fallbackRequests,
     records,
     alerts,

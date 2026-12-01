@@ -80,7 +80,7 @@ const record = (name, data) => {
   });
   c = await p.render();
   const pendingRemove = c.removeDownload("fixture", "fixture.mp4");
-  c.addDownload({
+  const replacementAccepted = c.addDownload({
     videoId: "fixture",
     title: "Replacement",
     format: "mp4",
@@ -92,7 +92,7 @@ const record = (name, data) => {
   await pendingRemove;
   c = await p.render();
   record("replacement_record_lost", {
-    recordsAfterOldRemoval: c.downloads.length,
+    recordsAfterOldRemoval: c.downloads.length, replacementAccepted,
   });
   // A reset snapshots downloads before awaited database work; new assets are omitted from deletion and records.
   const reset = deferred();
@@ -105,7 +105,7 @@ const record = (name, data) => {
   let v = await q.render();
   v.clearLocalData();
   await q.render();
-  v.addDownload({
+  const concurrentAddAccepted = v.addDownload({
     videoId: "newvideo",
     title: "New",
     format: "mp4",
@@ -119,7 +119,7 @@ const record = (name, data) => {
   await drain();
   v = await q.render();
   record("reset_concurrent_asset", {
-    recordsAfterReset: v.downloads.length,
+    recordsAfterReset: v.downloads.length, concurrentAddAccepted,
     newFileIncludedInDeletion: q.deleted.includes("newvideo.mp4"),
   });
   // Current finish checks reject error documents, but not response container disagreement.
@@ -174,30 +174,9 @@ const record = (name, data) => {
     ),
     reportedComplete: resumed.completions.length,
   });
-  const base = fs.readFileSync(helpers + "/player-fixture.cjs", "utf8");
-  const makeScreen = (source, name) =>
-    compileFixture(source, helpers + "/" + name).playerFixture;
-  const screenWithRecords = makeScreen(
-    base
-      .replace(
-        "function playerFixture(t, { audioFallback = null } = {}) {",
-        "function playerFixture(t, { audioFallback = null } = {}) { let currentDownloads = [];",
-      )
-      .replace("downloads: [],", "downloads: currentDownloads,")
-      .replace(
-        "    render,",
-        "    setDownloads: value => { currentDownloads = value; },\n    render,",
-      ),
-    "audit-player-downloads.cjs",
-  );
-  const offlineScreen = makeScreen(
-    base.replace(
-      'const route = { id: "abcdefghijk", title: "Example" };',
-      'const route = { id: "abcdefghijk", title: "Example", localUri: "file:///offline.mp4" };',
-    ),
-    "audit-player-offline.cjs",
-  );
-  const screen = makeScreen(base, "audit-player-position.cjs");
+  const { playerFixture: screen } = require(helpers + "/player-fixture.cjs");
+  const screenWithRecords = screen;
+  const offlineScreen = t => screen(t, { localUri: 'file:///offline.mp4' });
   const cleanups = [];
   const t = { after: (fn) => cleanups.push(fn) };
   const mp4 = {
@@ -245,6 +224,7 @@ const record = (name, data) => {
         uri: "file:///missing.mp4",
       },
     ]);
+    stale.setFileExists(false);
     stale.render();
     await stale
       .find((n) => n.props?.accessibilityLabel === "Download MP4")
@@ -255,7 +235,7 @@ const record = (name, data) => {
     });
     const offline = offlineScreen(t);
     const offlineNetworkRequests = offline.requests.length;
-    await offline.resolve([mp4]);
+    if (offline.requests.length) await offline.resolve([mp4]);
     offline.current.emit("statusChange", {
       status: "error",
       error: { message: "Local file missing" },
@@ -263,7 +243,7 @@ const record = (name, data) => {
     offline.render();
     record("offline_network_fallback", {
       networkRequestsOnOfflineLaunch: offlineNetworkRequests,
-      sourceAfterLocalFailure: offline.current.source.uri,
+      sourceAfterLocalFailure: offline.current.source?.uri ?? null,
     });
     const pos = screen(t);
     await pos.resolve([

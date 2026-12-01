@@ -116,3 +116,20 @@ test('changing video aborts a prequeue audio lookup and starts no recovery',asyn
  lookup.reject(new Error('cancelled lookup'));await downloading;
  assert.equal(f.fallbackRequests.length,0);assert.equal(f.transfers.length,0);assert.equal(f.alerts.length,0);
 });
+
+test('a reset during source lookup prevents a late transfer from starting',async t=>{
+ const f=playerFixture(t);await f.resolve([hls]);const pending=f.beginDownload('mp4');f.resetDownloads();await f.resolve([mp4]);await pending;
+ assert.equal(f.transfers.length,0);assert.equal(f.records.length,0);assert.match(f.alerts.at(-1)[1],/Local data changed/);
+});
+
+test('a completion appearing during source lookup is checked at atomic reservation',async t=>{
+ const f=playerFixture(t);await f.resolve([hls]);const pending=f.beginDownload('mp4');
+ f.setDownloads([{videoId:'abcdefghijk',fileName:'abcdefghijk.mp4',status:'completed',uri:'file:///saved'}]);await f.resolve([mp4]);await pending;
+ assert.equal(f.transfers.length,0);assert.equal(f.records.length,0);assert.match(f.alerts.at(-1)[1],/already saved/);
+});
+
+test('late completion and error callbacks after reset cannot restore records or show success',async t=>{
+ const f=playerFixture(t);await f.resolve([mp4]);await f.beginDownload('mp4');const task=f.transfers[0];
+ f.resetDownloads();task.onComplete('file:///late',{sizeBytes:20});task.onError('late error');
+ assert.equal(f.records.length,1);assert.equal(f.alerts.length,0);
+});
