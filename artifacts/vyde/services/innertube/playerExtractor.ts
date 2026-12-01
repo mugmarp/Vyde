@@ -9,6 +9,9 @@
  *   WEB → last resort; most likely to have ciphered-only formats
  */
 
+import { isFreshRemoteSource } from '../../domain/playback';
+import { parseBrowseResponse } from './browseExtractor';
+import type { LiveState } from '../../domain/media';
 import type { RequestOptions } from './request';
 import { CLIENT_CONFIGS } from './constants';
 import { defaultInnerTube, InnerTubeCascadeError } from './innertubeClient';
@@ -28,6 +31,16 @@ import {
 
 function youtubeThumbnail(id: string): string {
   return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+}
+
+export function classifyLiveState(response: InnerTubePlayerResponse): LiveState {
+  const broadcast = response.microformat?.playerMicroformatRenderer?.liveBroadcastDetails;
+  if (broadcast?.isLiveNow === true || response.videoDetails?.isLive === true) return 'live';
+  if (response.videoDetails?.isUpcoming === true) return 'upcoming';
+  if (response.videoDetails?.isPostLiveDvr === true) return 'ended';
+  if (typeof broadcast?.endTimestamp === 'string' && Number.isFinite(Date.parse(broadcast.endTimestamp))) return 'ended';
+  if (response.videoDetails?.isLiveContent === true) return 'unknown';
+  return response.videoDetails?.isLiveContent === false ? 'vod' : 'unknown';
 }
 
 export async function extractPlayer(videoId: string, purpose: ResolutionPurpose = 'playback', options: RequestOptions = {}): Promise<NormalizedVideoDetails> {
@@ -76,7 +89,7 @@ export async function extractPlayer(videoId: string, purpose: ResolutionPurpose 
         );
         const sources = resolved.map(source => ({
           ...source, headers: { 'User-Agent': client.userAgent, ...source.headers },
-        }));
+        })).filter(source => isFreshRemoteSource(source));
         const satisfiesPurpose = purpose === 'playback'
           ? sources.some(source => source.contentType === 'hls' || source.contentType === 'progressive')
           : !!selectDownloadSource(sources, purpose === 'download-audio' ? 'audio' : 'mp4');
@@ -119,16 +132,7 @@ export async function extractPlayer(videoId: string, purpose: ResolutionPurpose 
   );
   const views = details.viewCount || microformat?.viewCount || '0';
   const publishedAt = microformat?.publishDate || microformat?.uploadDate || '';
-  const livestream = details.isLiveContent === true;
-
-  // Related metadata remains awaited here; separating it is phase 04 work.
-  let relatedVideos: NormalizedVideoItem[] = [];
-  try {
-    relatedVideos = await extractRelatedVideos(videoId, options);
-  } catch (e) {
-    console.warn(`[PlayerExtractor] Could not fetch related videos for ${videoId}:`, e);
-  }
-
+  const liveState = classifyLiveState(response);
   return {
     id: videoId,
     title,
@@ -143,8 +147,8 @@ export async function extractPlayer(videoId: string, purpose: ResolutionPurpose 
     durationSeconds: lengthSec,
     watchUrl: `https://www.youtube.com/watch?v=${videoId}`,
     nativePlaybackCandidates: candidates,
-    relatedVideos,
-    livestream,
+    livestream: liveState === 'live',
+    liveState,
     provider: 'innertube',
   };
 }
@@ -153,54 +157,37 @@ export async function extractPlayer(videoId: string, purpose: ResolutionPurpose 
  * Extracts related videos via /youtubei/v1/next
  */
 export async function extractRelatedVideos(videoId: string, options: RequestOptions = {}): Promise<NormalizedVideoItem[]> {
-  try {
-    const response = await defaultInnerTube.post<any>('next', {
-      videoId,
-    }, CLIENT_CONFIGS.IOS, options);
-
-    const items: NormalizedVideoItem[] = [];
-    const results =
-      response?.contents?.twoColumnWatchNextResults?.secondaryResults?.secondaryResults?.results ||
-      response?.contents?.singleColumnWatchNextResults?.pivot?.pivot?.contents ||
-      [];
-
-    for (const entry of results) {
-      const compactVideo = entry.compactVideoRenderer || entry.videoRenderer;
-      if (!compactVideo || !compactVideo.videoId) continue;
-
-      const id = compactVideo.videoId;
-      const title =
-        compactVideo.title?.simpleText || compactVideo.title?.runs?.[0]?.text || '';
-      const channel =
-        compactVideo.shortBylineText?.runs?.[0]?.text ||
-        compactVideo.longBylineText?.runs?.[0]?.text ||
-        '';
-      const views =
-        compactVideo.viewCountText?.simpleText ||
-        compactVideo.shortViewCountText?.simpleText ||
-        '';
-      const duration = compactVideo.lengthText?.simpleText || null;
-
-      items.push({
-        id,
-        title,
-        description: '',
-        channel,
-        channelId:
-          compactVideo.shortBylineText?.runs?.[0]?.navigationEndpoint?.browseEndpoint
-            ?.browseId || '',
-        publishedAt: compactVideo.publishedTimeText?.simpleText || '',
-        thumbnail: youtubeThumbnail(id),
-        watchUrl: `https://www.youtube.com/watch?v=${id}`,
-        views,
-        duration,
-      });
-
-      if (items.length >= 15) break;
+  // Preserve the existing IOS identity; WEB comment continuations use their
+  // own client session and must not be rotated by related-video bootstrap.
+  const response = await defaultInnerTube.post<any>('next', { videoId }, CLIENT_CONFIGS.IOS, options);
+  let results = response?.contents?.twoColumnWatchNextResults?.secondaryResults?.secondaryResults?.results
+    ?? response?.contents?.singleColumnWatchNextResults?.pivot?.pivot?.contents;
+  if (!Array.isArray(results)) {
+    const pending = [response?.contents?.singleColumnWatchNextResults];
+    let visited = 0;
+    while (pending.length) {
+      if (++visited > 50000) throw new Error('Related response exceeds the parsing budget.');
+      const node = pending.pop();
+      if (!node || typeof node !== 'object') continue;
+      if (node.itemSectionRenderer?.sectionIdentifier === 'related-items') { results = node.itemSectionRenderer.contents; break; }
+      pending.push(...Object.values(node));
     }
-
-    return items;
-  } catch {
-    return [];
   }
+  if (!Array.isArray(results)) throw new Error('The related-video response format could not be read.');
+  const cards = results.map((entry: any) => {
+    if (!entry.elementRenderer) return entry;
+    const video = entry.elementRenderer?.newElement?.type?.componentType?.model?.videoWithContextModel?.videoWithContextData?.videoData;
+    let id: string | null = null;
+    try {
+      const url = new URL(video?.dragAndDropUrl);
+      if (['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(url.hostname) && url.pathname === '/watch') id = url.searchParams.get('v');
+    } catch { /* The generic parser reports unrecognized video cards. */ }
+    if (!id || !/^[\w-]{6,20}$/.test(id)) return { richItemRenderer: { content: entry } };
+    return { richItemRenderer: { content: { videoRenderer: {
+      videoId: id, title: video.lockupMetadata?.lockupMetadataViewModel?.title,
+      thumbnail: { thumbnails: video.thumbnail?.image?.sources },
+      lengthText: { simpleText: video.thumbnail?.timestampText ?? '' },
+    } } } };
+  });
+  return parseBrowseResponse({ contents: { itemSectionRenderer: { contents: cards } } }).slice(0, 20);
 }

@@ -22,6 +22,7 @@ import {
   extractBrowse,
   extractSearch,
   extractPlayer,
+  extractRelatedVideos,
   extractComments,
 } from '@/services/innertube';
 
@@ -59,8 +60,10 @@ export interface LiveVideoDetails extends LiveVideo {
   duration: string | null;
   /** Ordered list of playable streams. HLS is first when available. */
   nativePlaybackCandidates: NativePlaybackSource[];
-  relatedVideos: LiveVideo[];
+  /** Legacy providers may include cards; native discovery loads them separately. */
+  relatedVideos?: LiveVideo[];
   livestream: boolean;
+  liveState?: import('../domain/media').LiveState;
   /** Which data path was used: 'innertube-direct' | 'proxy' */
   provider: string;
 }
@@ -278,6 +281,13 @@ export async function fetchYouTubeVideo(
     const details = await extractPlayer(id, purpose, { ...options, signal });
     return { ...details, provider: 'innertube-direct' };
   }, `/videos/${encodeURIComponent(id)}`, { ...options, signal }), { ...options, timeoutMs: options.timeoutMs ?? 30000 });
+}
+
+/** Related cards have their own lifetime and cannot delay playable sources. */
+export async function fetchYouTubeRelated(id: string, options: RequestOptions = {}): Promise<LiveVideo[]> {
+  if (!/^[\w-]{6,20}$/.test(id)) throw new Error('Invalid YouTube video ID.');
+  return runBoundedRequest(signal => extractRelatedVideos(id, { ...options, signal }),
+    { ...options, timeoutMs: options.timeoutMs ?? 10000 });
 }
 
 /**

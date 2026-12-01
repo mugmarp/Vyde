@@ -2,7 +2,7 @@
  * Normalized Stream & Video Types for Vyde
  */
 
-import type { PlaybackSource } from '../../domain/media';
+import type { PlaybackSource, LiveState } from '../../domain/media';
 
 export type VideoStreamCandidate = PlaybackSource;
 
@@ -20,8 +20,10 @@ export interface NormalizedVideoDetails {
   durationSeconds: number;
   watchUrl: string;
   nativePlaybackCandidates: VideoStreamCandidate[];
-  relatedVideos: NormalizedVideoItem[];
+  /** Related cards are fetched independently from playable media. */
+  relatedVideos?: NormalizedVideoItem[];
   livestream: boolean;
+  liveState: LiveState;
   provider: 'innertube' | 'fallback';
 }
 
@@ -108,6 +110,9 @@ export interface InnerTubePlayerResponse {
     viewCount?: string;
     author?: string;
     isLiveContent?: boolean;
+    isLive?: boolean;
+    isPostLiveDvr?: boolean;
+    isUpcoming?: boolean;
   };
   microformat?: {
     playerMicroformatRenderer?: {
@@ -120,6 +125,7 @@ export interface InnerTubePlayerResponse {
       ownerProfileUrl?: string;
       ownerChannelName?: string;
       uploadDate?: string;
+      liveBroadcastDetails?: { isLiveNow?: boolean; startTimestamp?: string; endTimestamp?: string };
       publishDate?: string;
       viewCount?: string;
     };

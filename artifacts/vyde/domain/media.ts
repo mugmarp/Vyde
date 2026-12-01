@@ -18,3 +18,5 @@ export interface PlaybackSource {
   contentLength?: string;
   isAdaptive?: boolean;
 }
+
+export type LiveState = 'live' | 'ended' | 'upcoming' | 'vod' | 'unknown';
