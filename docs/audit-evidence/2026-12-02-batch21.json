@@ -1,0 +1,34 @@
+{
+  "date": "2026-12-02",
+  "batch": 21,
+  "localVerification": {
+    "fullSuite": {
+      "passed": 299,
+      "failed": 0
+    },
+    "subsequentFocusedCaptionSuite": {
+      "passed": 15,
+      "failed": 0
+    },
+    "expectedCiSuite": 300,
+    "appBuildTypecheckExport": "CI only; pending for this source"
+  },
+  "controlledCoreAudit": {
+    "captionsExposed": true
+  },
+  "hostProbe": [
+    {
+      "id": "M7lc1UVf-VE",
+      "error": "Client WEB returned unplayable data (LOGIN_REQUIRED): Sign in to confirm you\u2019re not a bot"
+    },
+    {
+      "id": "jNQXAC9IVRw",
+      "error": "Client WEB returned unplayable data (LOGIN_REQUIRED): Sign in to confirm you\u2019re not a bot"
+    }
+  ],
+  "nativeAcceptance": {
+    "deviceTested": false,
+    "subtitleRetrievalVerified": false,
+    "liveDvrTimingVerified": false
+  }
+}
