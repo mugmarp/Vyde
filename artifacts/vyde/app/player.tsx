@@ -85,8 +85,8 @@ export default function PlayerScreen() {
   const [captionRefreshing, setCaptionRefreshing] = useState(false);
   const captionRefresh = useRef<AbortController | null>(null);
   const captionTracks = !offlineOnly && captionCatalog.videoId === videoId ? captionCatalog.tracks : [];
-  const captionTrack = captionSelection?.videoId === videoId ? captionTracks.find(track => track.id === captionSelection.id) : undefined;
-  const captionText = useMemo(() => captionCues?.videoId === videoId && captionCues.uri === captionTrack?.uri
+  const captionTrack = captionSelection && captionSelection.videoId === videoId ? captionTracks.find(track => track.id === captionSelection.id) : undefined;
+  const captionText = useMemo(() => captionCues && captionCues.videoId === videoId && captionCues.uri === captionTrack?.uri
     ? captionAt(captionCues.cues, captionTime) : '', [captionCues, captionTrack?.uri, captionTime, videoId]);
   const [relatedVideos, setRelatedVideos] = useState<LiveVideo[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(false);

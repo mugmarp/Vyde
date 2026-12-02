@@ -30,5 +30,11 @@
     "deviceTested": false,
     "subtitleRetrievalVerified": false,
     "liveDvrTimingVerified": false
+  },
+  "ciVerification": {
+    "run": 46886412012,
+    "regressionsPassed": 300,
+    "regressionsFailed": 0,
+    "mobileTypecheck": "failed on three caption-state null guards; explicit guards added in follow-up; new CI required"
   }
 }
