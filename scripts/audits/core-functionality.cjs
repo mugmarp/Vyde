@@ -30,7 +30,7 @@ const log = (name, result) => console.log(JSON.stringify({ name, ...result }));
       if (url.endsWith('/player')) return {
         playabilityStatus: { status: 'OK' }, videoDetails: { title: 'Archived live', isLiveContent: true },
         microformat: { playerMicroformatRenderer: { liveBroadcastDetails: { isLiveNow: false, endTimestamp: '2020-01-01T00:00:00Z' } } },
-        captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ baseUrl: 'https://example.com/captions', languageCode: 'en' }] } },
+        captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ baseUrl: 'https://www.youtube.com/api/timedtext?v=fixture1234', languageCode: 'en' }] } },
         streamingData: { formats: [{ url: 'https://example.com/fixture.mp4', mimeType: 'video/mp4' }] },
       };
       return {};
@@ -47,7 +47,7 @@ const log = (name, result) => console.log(JSON.stringify({ name, ...result }));
   try { await readingRelated; } catch { relatedRejected = true; }
   log('archived_live_and_captions', {
     archivedVideoReportedLive: details.livestream,
-    captionsExposed: Object.keys(details).some(key => /caption|subtitle/i.test(key)),
+    captionsExposed: details.captionTracks?.length > 0,
     liveState: details.liveState,
     unreadableRelatedRejected: relatedRejected,
   });

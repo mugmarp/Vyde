@@ -4,6 +4,7 @@ const { createLoader, deferred, settle } = require("./load-typescript.cjs");
 function playerFixture(t, { audioFallback = null, localUri } = {}) {
   let currentDownloads = [], epoch = 0, fileExists = true;
   const leases = new Map();
+  const captionRequests = [];
   const fallbackRequests = [], navigations = [], commentRequests = [], relatedRequests = [];
   const transfers = [],
     records = [],
@@ -138,6 +139,10 @@ function playerFixture(t, { audioFallback = null, localUri } = {}) {
       fetchYouTubeRelated: (id, options) => { const d = deferred(); d.videoId = id; d.options = options; relatedRequests.push(d); return d.promise; },
       fetchYouTubeComments: async (...args) => { commentRequests.push(args); return { items: [], commentCount: 0 }; },
     },
+    "@/services/captions": {
+      captionAt: createLoader()('services/captions/index.ts').captionAt,
+      loadCaptionTrack: (track, options) => { const d = deferred(); d.track = track; d.options = options; captionRequests.push(d); return d.promise; },
+    },
     "@/services/download/audioFallback": { resolveAudioFallback: async (...args) => { fallbackRequests.push(args); return typeof audioFallback === "function" ? audioFallback(...args) : audioFallback; } },
     "@/services/download/downloadManager": {
       suggestFileName: (id, ext) => `${id}.${ext}`,
@@ -234,7 +239,7 @@ function playerFixture(t, { audioFallback = null, localUri } = {}) {
     flush,
     players,
     transfers,
-    navigations, commentRequests, relatedRequests,
+    navigations, commentRequests, relatedRequests, captionRequests,
     fallbackRequests,
     records,
     alerts,
@@ -262,7 +267,7 @@ function playerFixture(t, { audioFallback = null, localUri } = {}) {
     get current() {
       return player;
     },
-    async resolve(sources) {
+    async resolve(sources, details = {}) {
       requests.at(-1).resolve({
         id: route.id,
         title: "Example",
@@ -270,6 +275,7 @@ function playerFixture(t, { audioFallback = null, localUri } = {}) {
         thumbnail: "",
         nativePlaybackCandidates: sources,
         relatedVideos: [],
+        ...details,
       });
       await flush();
     },

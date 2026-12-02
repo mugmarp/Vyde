@@ -14,6 +14,8 @@ import { LiveComment, LiveVideo, NativePlaybackSource, fetchYouTubeComments, fet
 import { resolveAudioFallback } from '@/services/download/audioFallback';
 import * as DownloadManager from '@/services/download/downloadManager';
 import * as Haptics from 'expo-haptics';
+import type { CaptionTrack, CaptionCue } from '@/domain/media';
+import { loadCaptionTrack, captionAt } from '@/services/captions';
 import { selectPlaybackCandidates, isFreshRemoteSource } from '@/domain/playback';
 import { selectDownloadSource } from '@/domain/download';
 
@@ -72,6 +74,20 @@ export default function PlayerScreen() {
   const offlineUri = typeof routeLocalUri === 'string' && routeLocalUri.startsWith('file:///') ? routeLocalUri : null;
   const playOnline = () => router.replace({ pathname: '/player', params: { id: videoId, title: routeTitle, channel: routeChannel, thumbnail: routeThumbnail } });
   const [liveVideo, setLiveVideo] = useState<Awaited<ReturnType<typeof fetchYouTubeVideo>> | null>(null);
+  const [captionCatalog, setCaptionCatalog] = useState<{ videoId: string; tracks: CaptionTrack[] }>({ videoId, tracks: [] });
+  const [captionSelection, setCaptionSelection] = useState<{ videoId: string; id: string } | null>(null);
+  const [captionCues, setCaptionCues] = useState<{ videoId: string; uri: string; cues: CaptionCue[] } | null>(null);
+  const [captionTime, setCaptionTime] = useState(0);
+  const [captionLoading, setCaptionLoading] = useState(false);
+  const [captionError, setCaptionError] = useState<string | null>(null);
+  const [captionRetry, setCaptionRetry] = useState(0);
+  const [captionPickerOpen, setCaptionPickerOpen] = useState(false);
+  const [captionRefreshing, setCaptionRefreshing] = useState(false);
+  const captionRefresh = useRef<AbortController | null>(null);
+  const captionTracks = !offlineOnly && captionCatalog.videoId === videoId ? captionCatalog.tracks : [];
+  const captionTrack = captionSelection?.videoId === videoId ? captionTracks.find(track => track.id === captionSelection.id) : undefined;
+  const captionText = useMemo(() => captionCues?.videoId === videoId && captionCues.uri === captionTrack?.uri
+    ? captionAt(captionCues.cues, captionTime) : '', [captionCues, captionTrack?.uri, captionTime, videoId]);
   const [relatedVideos, setRelatedVideos] = useState<LiveVideo[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(false);
   const [relatedError, setRelatedError] = useState<string | null>(null);
@@ -246,6 +262,53 @@ export default function PlayerScreen() {
   }, [videoId, detailsRetryKey, offlineOnly]);
 
   useEffect(() => {
+    setCaptionCatalog({ videoId, tracks: offlineOnly ? [] : liveVideo?.captionTracks ?? [] });
+  }, [videoId, offlineOnly, liveVideo?.captionTracks]);
+
+  useEffect(() => {
+    setCaptionSelection(null);
+    setCaptionCues(null);
+    setCaptionTime(0);
+    setCaptionError(null);
+    setCaptionPickerOpen(false);
+    setCaptionRefreshing(false);
+    return () => { captionRefresh.current?.abort(); captionRefresh.current = null; };
+  }, [videoId, offlineOnly]);
+
+  useEffect(() => {
+    setCaptionCues(null);
+    setCaptionError(null);
+    if (offlineOnly || !captionTrack) { setCaptionLoading(false); return; }
+    let active = true;
+    const controller = new AbortController();
+    setCaptionLoading(true);
+    loadCaptionTrack(captionTrack, { signal: controller.signal })
+      .then(cues => { if (active) setCaptionCues({ videoId, uri: captionTrack.uri, cues }); })
+      .catch(error => { if (active) setCaptionError(error instanceof Error ? error.message : 'Captions could not be loaded.'); })
+      .finally(() => { if (active) setCaptionLoading(false); });
+    return () => { active = false; controller.abort(); };
+  }, [videoId, offlineOnly, captionTrack, captionRetry]);
+
+  const refreshCaptionTracks = async () => {
+    if (offlineOnly || !videoId) return;
+    captionRefresh.current?.abort();
+    const controller = new AbortController();
+    captionRefresh.current = controller;
+    setCaptionRefreshing(true);
+    setCaptionError(null);
+    try {
+      const details = await fetchYouTubeVideo(videoId, 'playback', { signal: controller.signal });
+      if (controller.signal.aborted || captionRefresh.current !== controller) return;
+      setCaptionCatalog({ videoId, tracks: details.captionTracks ?? [] });
+      setCaptionRetry(value => value + 1);
+    } catch (error) {
+      if (!controller.signal.aborted && captionRefresh.current === controller) setCaptionError(error instanceof Error ? error.message : 'Caption tracks could not be refreshed.');
+    } finally {
+      if (!controller.signal.aborted && captionRefresh.current === controller) setCaptionRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
     setRelatedVideos([]);
     setRelatedError(null);
     if (offlineOnly || !videoId || !/^[\w-]{6,20}$/.test(videoId)) { setRelatedLoading(false); return; }
@@ -332,6 +395,7 @@ export default function PlayerScreen() {
           ? Math.min(intent.position, Math.max(0, nativePlayer.duration - 0.1)) : intent.position;
         try {
           nativePlayer.currentTime = position;
+          setCaptionTime(position);
           intent.restorePosition = false;
         } catch {
           console.warn('[Player] Position restoration failed; playback can still be retried.');
@@ -375,6 +439,7 @@ export default function PlayerScreen() {
       if (playbackIntent.current.restorePosition || nativePlayer.status !== 'readyToPlay') return;
       if (Number.isFinite(event.currentTime) && event.currentTime >= 0) {
         playbackIntent.current.position = event.currentTime;
+        setCaptionTime(event.currentTime);
       }
       if (nativePlayer.duration > 0 && Number.isFinite(nativePlayer.duration)) {
         setProgress(Math.max(0, Math.min(1, event.currentTime / nativePlayer.duration)));
@@ -437,6 +502,7 @@ export default function PlayerScreen() {
     const nextProgress = Math.max(0, Math.min(1, x / barWidth));
     if (showNativeVideo && nativePlayer.duration > 0) {
       nativePlayer.currentTime = nextProgress * nativePlayer.duration;
+      setCaptionTime(nativePlayer.currentTime);
     }
     setProgress(nextProgress);
   };
@@ -451,6 +517,7 @@ export default function PlayerScreen() {
   const seekBy = (seconds: number) => {
     if (showNativeVideo) {
       nativePlayer.seekBy(seconds);
+      setCaptionTime(nativePlayer.currentTime);
     }
   };
 
@@ -667,6 +734,12 @@ export default function PlayerScreen() {
             />
           )}
 
+          {!!captionText && showNativeVideo && (!posterVisible || playbackSource?.contentType === 'audio') && (
+            <View pointerEvents="none" style={{ position: 'absolute', bottom: showControls ? 65 : 24, left: 16, right: 16, alignItems: 'center' }}>
+              <Text accessibilityLabel="Caption text" style={{ color: '#fff', backgroundColor: 'rgba(0,0,0,0.8)', fontSize: 16, lineHeight: 23, textAlign: 'center', paddingHorizontal: 6, paddingVertical: 2 }}>{captionText}</Text>
+            </View>
+          )}
+
           {/* Top controls */}
           {showControls && (
             <View style={[ps.topBar, { paddingTop: topPad + 6 }]}>
@@ -691,6 +764,12 @@ export default function PlayerScreen() {
                   accessibilityLabel={`Aspect ratio: ${contentFit}. Tap to toggle.`}
                 >
                   <Ionicons name={contentFit === 'cover' ? 'contract-outline' : 'expand-outline'} size={15} color="#fff" />
+                </TouchableOpacity>
+              )}
+
+              {!offlineOnly && (
+                <TouchableOpacity style={ps.controlPill} onPress={() => setCaptionPickerOpen(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Captions">
+                  <Text style={[ps.controlPillText, captionTrack && { color: C.accent }]}>CC</Text>
                 </TouchableOpacity>
               )}
 
@@ -1073,6 +1152,35 @@ export default function PlayerScreen() {
                 </TouchableOpacity>
               ))}
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={captionPickerOpen} transparent animationType="slide" onRequestClose={() => setCaptionPickerOpen(false)}>
+        <View style={ps.modalBackdrop}>
+          <View style={[ps.modalCard, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+            <View style={ps.modalHeading}>
+              <Text style={ps.modalTitle}>Captions</Text>
+              <TouchableOpacity onPress={() => setCaptionPickerOpen(false)} accessibilityLabel="Close captions" hitSlop={10}><Ionicons name="close" size={22} color={C.muted} /></TouchableOpacity>
+            </View>
+            {captionLoading && <Text style={ps.commentText}>Loading captions…</Text>}
+            {!!captionError && <Text style={ps.commentText}>{captionError}</Text>}
+            {!captionTracks.length && <Text style={ps.commentText}>{detailsLoading ? 'Loading caption tracks…' : 'No caption tracks were returned for this video.'}</Text>}
+            <ScrollView style={{ maxHeight: 320 }}>
+              <TouchableOpacity style={ps.qualityOption} accessibilityLabel="Turn captions off" onPress={() => { setCaptionSelection(null); setCaptionPickerOpen(false); }}>
+                <Text style={ps.qualityOptionTitle}>Off</Text>
+              </TouchableOpacity>
+              {captionTracks.map(track => (
+                <TouchableOpacity key={track.id} style={[ps.qualityOption, captionTrack?.id === track.id && ps.qualityOptionActive]} accessibilityLabel={`Select captions ${track.label}${track.autoGenerated ? ' auto-generated' : ''}`} onPress={() => { setCaptionSelection({ videoId, id: track.id }); setCaptionRetry(value => value + 1); }}>
+                  <Text style={ps.qualityOptionTitle}>{track.label}{track.autoGenerated ? ' (auto-generated)' : ''}</Text>
+                  {captionTrack?.id === track.id && <Ionicons name="checkmark-circle" size={20} color={C.accent} />}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            {!!captionError && !!captionTrack && <TouchableOpacity style={ps.retryButton} accessibilityLabel="Retry captions" onPress={() => setCaptionRetry(value => value + 1)}><Text style={ps.retryButtonText}>Retry captions</Text></TouchableOpacity>}
+            <TouchableOpacity style={ps.retryButton} accessibilityLabel="Refresh caption tracks" disabled={captionRefreshing || detailsLoading} onPress={() => { void refreshCaptionTracks(); }}>
+              <Text style={ps.retryButtonText}>{captionRefreshing ? 'Refreshing caption tracks…' : 'Refresh caption tracks'}</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
