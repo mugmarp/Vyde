@@ -8,6 +8,10 @@ Audit baseline: `3aa29843226feae89fae270b7822333fc08f7166` plus the three preser
 
 This is the current execution plan. It supersedes sequencing and unresolved product assumptions in [ANDROID_CONTINUATION_PLAN.md](ANDROID_CONTINUATION_PLAN.md). Earlier roadmap/audit documents remain historical context; their completion percentages do not establish acceptance under this plan.
 
+## Current priority gate — 2 December 2026
+
+The [fresh SnapTube architecture re-audit](SNAPTUBE_DOWNLOAD_INVESTIGATION.md#re-audit--2-december-2026-extraction-captions-and-viability) confirms a much broader challenge/transport/job/processing stack than Vyde. Pause unrelated feature expansion and first prove a maintained extractor + actual challenge/session provider + transport adapter through a CI-built Android vertical slice. Compare real media, complete files and captions on the same device/content/network before selecting an engine. Passing parser tests or APK compilation is not this gate. Preserve the Expo UI and completed foundations; no dependency/license switch or feature removal is authorized by this research alone.
+
 ## 1. Product decisions and first-release contract
 
 Vyde will be a fully functional, client-side YouTube alternative. Extraction and download failures are implementation/maintenance work to resolve; do not remove promised functionality as a workaround. Preserve the Expo/React Native interface and product identity.

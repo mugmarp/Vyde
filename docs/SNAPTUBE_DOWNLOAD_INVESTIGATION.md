@@ -141,3 +141,64 @@ These observations would establish actual behavior and server involvement more r
 - [Android MediaMuxer API](https://developer.android.com/reference/android/media/MediaMuxer): a platform option to evaluate for compatible muxing requirements, not evidence of SnapTube's chosen implementation.
 
 Related Vyde work: [Android continuation plan](ANDROID_CONTINUATION_PLAN.md).
+
+
+## Re-audit — 2 December 2026: extraction, captions and viability
+
+### What was actually rechecked
+
+Implementation work was paused for this investigation. The prior temporary inspection directory no longer existed, so its disassembly was not treated as fresh evidence. A new APK was downloaded through the current link on the Xiaomi-listed developer website, indexed from its six DEX files, checked with Android aapt/apksigner, and examined with targeted dexdump/native-symbol inspection. No app was installed or executed, no phone was accessed, and no runtime traffic was captured. The APK, disassembly and custom inspection scripts remain outside the repository under `/home/mark/.cache/vyde-checks/2026-12-02/snaptube/`; proprietary code is not incorporated into Vyde.
+
+Fresh artifact: `com.snaptube.premium`, version `7.69.1.76976801`, 31,742,428 bytes; SHA-256 `605841dbd620fb45b92a1c6e548302c2b0f0f25c28a2ec7905e60f6a71f9717e`. Signature verification succeeded. Certificate SHA-256 `1bb6854e6a5dac4c08afde8167ac513bc994d9e7775a795c8b882fded334fe9e` matches the previously recorded artifact. This is continuity between inspected artifacts, not independent authentication of historical vendor ownership. [Machine-readable evidence](audit-evidence/2026-12-02-snaptube.json) records provenance, defined-class locations and trace fingerprints.
+
+The owner reports SnapTube currently works while LibreTube and the other tested apps fail to play videos. That is a current runtime observation from the owner, not a result reproduced by this static audit. Exact versions, video/output and same-network controls were not supplied; the cause of the difference remains unresolved.
+
+### Confirmed components in the fresh artifact
+
+| Subsystem | Fresh evidence | What this establishes |
+| --- | --- | --- |
+| Extraction and deciphering | Defined PluginProvider, VideoDecipherInfo, SabrFormatStrategy and extractor-plugin metadata | A distinct media extraction layer and several routing/format strategies exist; not proof of every active route or update policy |
+| Challenge handling | Defined BotGuardPoTokenProvider, PoTokenWebView, BaseJsPatchPoTokenProvider and PoTokenFailureBreaker; packaged `assets/youtube/getpo_precoded` | Local challenge-related implementations are present; not a guarantee of successful token generation on every device/network |
+| Modern transport | Defined SabrPlaybackDataSource, UmpRequestHelper and UMP protocol models | SABR/UMP-related transport exists; not evidence every video/download uses it |
+| Caption authorization | Subtitle class and traced appendPoTokenIfRequired implementation | Its implemented path checks URL conditions and can add a supplied proof token and client parameter when missing/required |
+| Caption selection and delivery | SubtitleChoiceFragment, CaptionsSelectViewModel, OnlineCaptionController, subtitle source/translation models and PairedTtmlNormalizer | Dedicated caption discovery/selection/delivery infrastructure; not a fresh successful subtitle retrieval measurement |
+| Persistent jobs | DownloadTaskRepository and TaskInfoDBUtils; traced ContentResolver insert/update/query and SQLite operations | Job persistence infrastructure, beyond a screen-local or in-memory transfer map |
+| Range transfers | SingleThreadBlockDownloadTask; traced request-header forwarding and `Range` construction | A byte-range transfer path exists; exact worker counts, validators and default retry behavior remain unknown |
+| Background integration | Manifest download services and foreground-service/wake-lock permissions | Native service integration exists; Samsung lifecycle reliability still requires execution tests |
+| Processing | Native M4a2Mp3Task conversion and CombinTask combination entry points; FFmpeg helper paths and native AV symbols | Local conversion/combination capabilities exist; output quality, selected codec path and library-license compliance are not established by symbols |
+
+Ad SDK subtitle classes were not used as evidence of SnapTube's own YouTube subtitle implementation. Findings above identify application/extractor classes separately.
+
+The caption trace is stronger than a class-name inference: the method checks whether its URL needs a token, whether a token was supplied and whether one is already present, then constructs an updated URL with `pot` and client parameter `c`. Its separate condition method consults URL experiment values. This does not prove the provider supplied a valid token in the owner's successful session, and it does not justify copying private experiment rules into Vyde.
+
+### Why this can work without asking the user to sign in
+
+Account login and client attestation are different mechanisms. The [yt-dlp token guide](https://github.com/yt-dlp/yt-dlp/wiki/PO-Token-Guide) documents client-dependent token requirements for player, media-server and subtitle requests, with platform/session/video binding considerations. A client can handle anonymous sessions and relevant challenges internally; displaying a sign-in-related provider error does not demonstrate that real Google account login is the only solution. Conversely, adding a token provider is not a universal cure for IP restrictions, unavailable videos or every provider error.
+
+The strongest supported inference is that SnapTube has a substantially broader extraction/challenge/transport stack than Vyde. It is not established that SnapTube has a secret unrestricted API, uses yt-dlp/NewPipe, never fails, or resolves everything on remote servers. Plugin/JavaScript-loading interfaces are present, but the complete update/rollout mechanism and current network routing have not been traced.
+
+An important qualification: [LibreTube's source](https://github.com/libre-tube/LibreTube/blob/master/app/src/main/java/com/github/libretube/api/poToken/PoTokenGenerator.kt) already has WebView-backed token generation, visitor state and renewal/recreation handling. Therefore, “SnapTube has tokens, LibreTube does not” would be false. Different client choices, challenge/session handling, active configuration, transport behavior, content/network conditions or update timing are hypotheses for the owner's result, not established causes. Architecture similarity is not working-product parity.
+
+### Vyde gaps confirmed against current source
+
+| Concern | Current Vyde state | Consequence |
+| --- | --- | --- |
+| Maintained extraction | Handwritten TypeScript cascade and signature/n handling; no replacement engine selected | Vyde owns upstream churn; more fallback clients cannot establish robust challenge support |
+| Attestation/session binding | No integrated proof-token acquisition/provider lifecycle | Some requests can fail despite valid parsing, HTTPS and fresh URLs |
+| SABR/UMP | No production transport adapter | A returned modern media plan cannot automatically be played or downloaded by passing a URL to expo-video/FileSystem |
+| Caption access | Track normalization and bounded WebVTT fetch/parser/overlay; no token-provider integration | Subtitle UI can be correct while retrieval remains blocked; batch 21 is partial capability, not end-to-end acceptance |
+| HD with sound | Current player consumes one resource; no paired-track media plan | Silent adaptive video is not equivalent to complete HD playback |
+| Downloads | Session ownership/recovery boundaries and Expo transfers; no durable native job worker | Correct in-session callbacks do not establish process-death/reboot recovery |
+| Processing | Narrow platform AAC extraction from a downloaded MP4 | Does not implement general video/audio muxing or MP3 transcoding |
+
+The existing work is reusable: provider-independent models, cancellation, source expiry, explicit errors, ownership, offline boundaries and parser tests are necessary foundations. However, 300 passing regressions and successful CI compilation do not establish sustained access to YouTube. The sequencing needs correction: prove the resolver/challenge/transport path before further broad feature expansion.
+
+### Revised continuation gate
+
+1. Pause unrelated feature expansion. Preserve working UI/foundations and classify actual failures by stage: discovery, player response, decipher, attestation, media transfer, decoder, subtitles, processing and recovery. Keep provider errors internally; an account prompt must not substitute for resolving anonymous access failures.
+2. Build an isolated Android diagnostic adapter through GitHub Actions. Evaluate a pinned maintained extractor together with its real evaluator/token provider, visitor/client binding and transport path. Android-native NewPipe-derived extraction plus WebView challenge handling and appropriate Media3 integration is the leading prototype, not a selected dependency or promise of success. Review licensing and full transitive/runtime requirements before integration. A JS candidate remains an alternative, but [YouTube.js's current React Native entry](https://github.com/LuanRT/YouTube.js/blob/main/src/platform/react-native.ts) still imports a [default evaluator that throws](https://github.com/LuanRT/YouTube.js/blob/main/src/platform/jsruntime/default.ts); installing the package alone is not a complete solution.
+3. Use the same phone, video, connection, app versions and fresh sessions for the comparison with SnapTube. Cover ordinary VOD, HD with sound, long-form/audio, captions and live. Measure actual first frame, audible sound, seek and complete bytes, including cold/renewed challenge sessions. A small HTTP range or source URL is not a full transfer test. Record where each failure occurs without logging credentials, signed URLs or tokens.
+4. Require a focused vertical slice: audible video and seeking, a fully validated private offline file, a playable export and real subtitle retrieval. Pair tracks/remux as the chosen output requires. Do not promote a candidate on extraction-only success or a green build. Background/process-death/MP3/live gates remain required before the full first release is accepted.
+5. After the media slice passes, implement the persistent native job/processing pipeline with explicit transfer, processing, validation and publication stages. Then expand product capabilities against the proven adapter. Do not use SnapTube's proprietary components or private endpoints as Vyde dependencies; this investigation supplies architectural requirements rather than a reusable engine.
+
+This gate revises implementation order, not the agreed feature scope. Physical comparison remains pending; no runtime success rate or exact explanation for SnapTube outperforming the owner's LibreTube installation is asserted.
