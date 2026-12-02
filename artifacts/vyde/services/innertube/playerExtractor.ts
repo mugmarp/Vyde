@@ -9,6 +9,7 @@
  *   WEB → last resort; most likely to have ciphered-only formats
  */
 
+import { normalizeCaptionTracks } from '../captions';
 import { isFreshRemoteSource } from '../../domain/playback';
 import { parseBrowseResponse } from './browseExtractor';
 import type { LiveState } from '../../domain/media';
@@ -49,10 +50,11 @@ export async function extractPlayer(videoId: string, purpose: ResolutionPurpose 
   }
 
   let candidates: VideoStreamCandidate[] = [];
-  const partial: { response?: InnerTubePlayerResponse; candidates: VideoStreamCandidate[]; score: number } = {
+  const partial: { response?: InnerTubePlayerResponse; candidates: VideoStreamCandidate[]; score: number; headers?: Record<string, string> } = {
     candidates: [], score: 0,
   };
   let response: InnerTubePlayerResponse;
+  let captionHeaders: Record<string, string> | undefined;
   try {
     const result = await defaultInnerTube.postWithCascade<InnerTubePlayerResponse>(
       'player',
@@ -94,13 +96,14 @@ export async function extractPlayer(videoId: string, purpose: ResolutionPurpose 
           ? sources.some(source => source.contentType === 'hls' || source.contentType === 'progressive')
           : !!selectDownloadSource(sources, purpose === 'download-audio' ? 'audio' : 'mp4');
         if (satisfiesPurpose) {
+          captionHeaders = { 'User-Agent': client.userAgent };
           candidates = sources;
           return true;
         }
         const score = (sources.some(source => source.contentType === 'hls' || source.contentType === 'progressive') ? 4 : 0)
           + (sources.some(source => source.contentType === 'adaptive-video') ? 2 : 0)
           + (sources.some(source => source.contentType === 'audio') ? 1 : 0);
-        if (score > partial.score) Object.assign(partial, { response: res, candidates: sources, score });
+        if (score > partial.score) Object.assign(partial, { response: res, candidates: sources, score, headers: { 'User-Agent': client.userAgent } });
         return false;
       },
       options,
@@ -112,6 +115,7 @@ export async function extractPlayer(videoId: string, purpose: ResolutionPurpose 
     if (!(error instanceof InnerTubeCascadeError) || !partial.response) throw error;
     response = partial.response;
     candidates = partial.candidates;
+    captionHeaders = partial.headers;
   }
 
   const status = response.playabilityStatus?.status;
@@ -149,6 +153,7 @@ export async function extractPlayer(videoId: string, purpose: ResolutionPurpose 
     nativePlaybackCandidates: candidates,
     livestream: liveState === 'live',
     liveState,
+    captionTracks: normalizeCaptionTracks(response.captions?.playerCaptionsTracklistRenderer?.captionTracks, captionHeaders),
     provider: 'innertube',
   };
 }

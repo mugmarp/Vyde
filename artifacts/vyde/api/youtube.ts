@@ -62,6 +62,7 @@ export interface LiveVideoDetails extends LiveVideo {
   nativePlaybackCandidates: NativePlaybackSource[];
   /** Legacy providers may include cards; native discovery loads them separately. */
   relatedVideos?: LiveVideo[];
+  captionTracks?: import('../domain/media').CaptionTrack[];
   livestream: boolean;
   liveState?: import('../domain/media').LiveState;
   /** Which data path was used: 'innertube-direct' | 'proxy' */

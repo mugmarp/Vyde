@@ -58,3 +58,12 @@ test('related metadata deadline is independent and cancellable',async()=>{
  const controller=new AbortController();const request=api.fetchYouTubeRelated('abcdefghijk',{signal:controller.signal});controller.abort();
  await assert.rejects(request,error=>error.name==='AbortError');
 });
+
+test('resolved captions retain the successful media client identity without fetching subtitle bodies',async()=>{
+ const calls=[];
+ const api=createLoader({'react-native':{Platform:{OS:'android'}}},async(url,options)=>{
+  calls.push({url,body:options.body});
+  return {ok:true,status:200,json:async()=>({playabilityStatus:{status:'OK'},videoDetails:{title:'Captioned'},streamingData:{formats:[{url:'https://example.com/video',mimeType:'video/mp4'}]},captions:{playerCaptionsTracklistRenderer:{captionTracks:[{baseUrl:'https://www.youtube.com/api/timedtext?v=abcdefghijk',languageCode:'en',vssId:'.en',name:{simpleText:'English'}}]}}})};
+ })('services/innertube/playerExtractor.ts');
+ const result=await api.extractPlayer('abcdefghijk');assert.equal(result.captionTracks.length,1);assert.equal(result.captionTracks[0].label,'English');assert.ok(result.captionTracks[0].headers['User-Agent'].includes('iOS'));assert.equal(calls.some(c=>c.url.includes('timedtext')),false);
+});
