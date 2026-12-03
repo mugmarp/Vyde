@@ -15,12 +15,13 @@ import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 
 class DiagnosticPoTokenProvider(private val context: Context) : PoTokenProvider {
   @Volatile private var disposed = false
-  private var generator: PoTokenWebView? = null
+  @Volatile private var generator: PoTokenWebView? = null
   private var visitor: String? = null
   @Volatile var stage = "not-requested"
     private set
   @Volatile var generated = 0
     private set
+  fun beginResolution() { stage = "not-requested"; generated = 0 }
   @Synchronized override fun getWebClientPoToken(videoId: String): PoTokenResult? = runBlocking {
     check(!disposed) { "Diagnostic runtime closed" }
     withTimeout(25000) {

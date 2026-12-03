@@ -9,14 +9,16 @@ export default function EngineDiagnosticScreen() {
   const [input, setInput] = useState('M7lc1UVf-VE');
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<EngineResolution | null>(null), [subtitle, setSubtitle] = useState(-1);
-  const generation = useRef(0);
+  const generation = useRef(0), resolving = useRef(false);
   useEffect(() => () => { generation.current++; void cancelDiagnostic().catch(() => {}); }, []);
   const resolve = async () => {
+    if (resolving.current) return;
+    resolving.current = true;
     const current = ++generation.current;
     setBusy(true); setError(null); setResult(null); setSubtitle(-1);
     try { const value = await resolveDiagnostic(input); if (generation.current === current) setResult(value); }
     catch (failure) { if (generation.current === current) setError(failure instanceof Error ? failure.message : 'Native resolution failed.'); }
-    finally { if (generation.current === current) setBusy(false); }
+    finally { resolving.current = false; if (generation.current === current) setBusy(false); }
   };
   return <ScrollView style={s.root} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 20, paddingBottom: insets.bottom + 30 }}>
     <TouchableOpacity onPress={() => router.back()}><Text style={s.link}>Back</Text></TouchableOpacity>

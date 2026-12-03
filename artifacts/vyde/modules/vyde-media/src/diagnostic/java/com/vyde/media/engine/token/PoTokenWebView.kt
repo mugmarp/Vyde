@@ -38,6 +38,8 @@ class PoTokenWebView private constructor(
             javaScriptEnabled = true
             safeBrowsingEnabled = true
             userAgentString = com.vyde.media.engine.DiagnosticHttp.USER_AGENT
+            allowFileAccess = false
+            allowContentAccess = false
             blockNetworkLoads = true // the WebView does not need internet access
         }
 

@@ -26,6 +26,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
       - run: pnpm install --frozen-lockfile
       - name: Regression and TypeScript gates
         run: |
@@ -51,6 +52,9 @@ jobs:
       - name: Compile diagnostic adapter
         working-directory: artifacts/vyde/android
         run: ./gradlew :vyde-media:compileDebugKotlin --no-daemon
+      - name: Test diagnostic request boundaries
+        working-directory: artifacts/vyde/android
+        run: ./gradlew :vyde-media:testDebugUnitTest --no-daemon
       - name: Build diagnostic APK
         working-directory: artifacts/vyde/android
         run: ./gradlew assembleDebug --no-daemon

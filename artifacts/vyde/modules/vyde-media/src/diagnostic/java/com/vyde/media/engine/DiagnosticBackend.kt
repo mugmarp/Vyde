@@ -31,6 +31,7 @@ class DiagnosticBackend(private val context: Context) : EngineDiagnosticBackend 
     check(busy.compareAndSet(false, true)) { "A diagnostic is already running." }
     val started = System.nanoTime()
     DiagnosticPlans.current = null
+    tokens.beginResolution()
     DiagnosticHttp.begin()
     try {
       val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")

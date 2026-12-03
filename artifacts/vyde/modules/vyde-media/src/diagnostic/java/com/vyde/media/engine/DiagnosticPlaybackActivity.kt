@@ -35,10 +35,14 @@ class DiagnosticPlaybackActivity : Activity() {
     }.build()
     val video = factory.createMediaSource(item)
     val source = if (option.audio != null) MergingMediaSource(video, factory.createMediaSource(MediaItem.fromUri(option.audio))) else video
+    val openedAt = android.os.SystemClock.elapsedRealtime()
     player = ExoPlayer.Builder(this).build().also { p ->
       view.player = p
       p.addListener(object : Player.Listener {
-        override fun onRenderedFirstFrame() { status.text = "First frame rendered: ${option.label}. Audible sound and seeking still require observation." }
+        override fun onRenderedFirstFrame() { status.text = "First frame: ${android.os.SystemClock.elapsedRealtime() - openedAt} ms; ${option.label}. Verify sound and seeking manually." }
+        override fun onPlaybackStateChanged(state: Int) {
+          if (state == Player.STATE_READY && option.label == "Audio") status.text = "Audio ready. Verify audible sound and seeking manually."
+        }
         override fun onPlayerError(error: PlaybackException) { status.text = "Playback failed: ${error.errorCodeName}. No URL or token is included here." }
       })
       p.setMediaSource(source); p.prepare(); p.playWhenReady = true
