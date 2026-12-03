@@ -312,3 +312,12 @@ No local app build, export, Gradle task or typecheck ran. The preceding batch-20
 Remaining caption work includes discovery across clients independently of playable media, translation/preferences, offline sidecars, styling/native fullscreen composition, and live/DVR segment delivery/time-origin alignment. The next core priority is a concrete maintained extractor/challenge adapter evaluation and implementation boundary: today's bot-confirmation failures cannot be solved by more UI retries. Paired-track HD/SABR, background/PiP and durable downloads remain separate open gates. Captions and the overall playback phase are not release-accepted until the S21 checks succeed.
 
 CI follow-up: run `46886412012` passed **all 300 regressions**, then mobile typechecking caught three nullable caption-state references. Explicit non-null guards replace optional-chain equality checks; packaging was skipped on that failed run. A follow-up CI run is required before claiming compilation success.
+
+
+## Batch 22 — Waydroid baseline, build identity and isolated engine comparison (3 December)
+
+The owner reports video and captions working in the caption-fix APK on Waydroid (reported Android 16 QR2). Other capabilities were not tested; exact installed provenance remains unconfirmed. Run 46886621585 (`9dd4f84`) is confirmed fully successful including both APK jobs. The phone is no longer functional and Waydroid is currently unavailable. Host bot-confirmation failures did not prove universal Android failure; preserve the current engine as the working baseline.
+
+Settings now exposes embedded source SHA, build variant and CI link when available. A separate opt-in native diagnostic profile compares a pinned extractor, adapted WebView token runtime and Media3 foreground playback. Its package is `com.vyde.android.diagnostic`. Ordinary APKs retain the existing engine; the APK verifier checks exclusion of the experimental engine and token asset. [ADR-005](decisions/ADR-005_ANDROID_ENGINE_DIAGNOSTIC.md) records dependency/license tradeoffs, source packaging, known missing SABR/download work and comparison gates.
+
+The initial 306-case local Node suite passed before interruption; the suite is being repeated after lifecycle refinements. The APK verifier's 13 Python cases pass, including experimental-source isolation. Typechecks, native compilation and APK assembly remain CI-only and have not yet verified this source. No diagnostic runtime result is claimed. Physical-device acceptance remains pending, and Waydroid comparison can resume when available.
