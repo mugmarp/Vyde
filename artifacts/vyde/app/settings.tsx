@@ -1,12 +1,13 @@
 import React from 'react';
 import {
-  Alert, View, Text, ScrollView, TouchableOpacity,
+  Alert, Linking, View, Text, ScrollView, TouchableOpacity,
   StyleSheet, Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
+import { installedBuildIdentity } from '@/domain/build';
 import { useAppContext } from '@/context/AppContext';
 
 const C = {
@@ -54,6 +55,8 @@ export default function SettingsScreen() {
 
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
   const version = Constants.expoConfig?.version ?? 'Unknown';
+  const build = installedBuildIdentity(Constants.expoConfig?.extra?.buildProvenance);
+  const packageId = Constants.expoConfig?.android?.package ?? 'Unknown';
 
   const confirmClearHistory = () => {
     if (history.length === 0) return;
@@ -136,6 +139,12 @@ export default function SettingsScreen() {
 
         <Section title="About">
           <Row icon="information-circle-outline" label="Version" value={version} />
+          {Constants.expoConfig?.extra?.engineDiagnostic === true && <Row icon="flask-outline" label="Media engine diagnostic" detail="Compare native extraction and playback." onPress={() => router.push('/engine-diagnostic')} />}
+
+          <Row icon="code-slash-outline" label="Source commit" value={build.sourceCommit?.slice(0, 12) ?? 'Not embedded'} detail={build.variant ? `${build.variant} APK` : 'Build variant not embedded'} />
+          {Platform.OS === 'android' && <Row icon="cube-outline" label="Application ID" value={packageId} />}
+          {build.runUrl && <Row icon="open-outline" label="GitHub Actions build" detail="Open this build's source and APK provenance." onPress={() => { void Linking.openURL(build.runUrl!).catch(() => Alert.alert('Build link unavailable', 'The GitHub Actions page could not be opened.')); }} />}
+
           <Row
             icon="phone-portrait-outline"
             label="Offline storage"
