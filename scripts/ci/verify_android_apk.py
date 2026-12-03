@@ -10,6 +10,22 @@ def signer_certificates(output):
     )))
 
 
+
+def verify_engine_boundary(archive, package):
+    asset = 'assets/vyde_diagnostic_po_token.html' in archive.namelist()
+    markers = [b'Lcom/vyde/media/engine/DiagnosticBackend;', b'Lorg/schabi/newpipe/extractor/NewPipe;']
+    present = [False, False]
+    for name in archive.namelist():
+        if re.fullmatch(r'classes\d*\.dex', name):
+            data = archive.read(name)
+            present = [old or marker in data for old, marker in zip(present, markers)]
+    diagnostic = package == 'com.vyde.android.diagnostic'
+    if diagnostic and not (asset and all(present)):
+        raise SystemExit('Diagnostic APK is missing its engine or token asset')
+    if not diagnostic and (asset or any(present)):
+        raise SystemExit('Experimental GPL engine leaked into an ordinary APK')
+
+
 def main():
     variant = os.environ['APK_VARIANT']
     if variant not in ('debug', 'release'):
@@ -34,6 +50,7 @@ def main():
         if debuggable != (variant == 'debug'):
             raise SystemExit('Unexpected debuggable state for ' + variant)
         with zipfile.ZipFile(apk) as archive:
+            verify_engine_boundary(archive, identity['name'])
             if archive.testzip() is not None:
                 raise SystemExit('APK ZIP integrity check failed')
             if 'assets/index.android.bundle' not in archive.namelist() or not archive.getinfo('assets/index.android.bundle').file_size:

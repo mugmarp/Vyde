@@ -60,6 +60,24 @@ class ProvenanceTests(unittest.TestCase):
             finally:
                 os.chdir(previous)
 
+    def test_engine_boundary(self):
+        def archive(engine=False, asset=False):
+            stream = io.BytesIO()
+            with zipfile.ZipFile(stream, 'w') as z:
+                z.writestr('classes.dex', b'Lcom/vyde/media/engine/DiagnosticBackend; Lorg/schabi/newpipe/extractor/NewPipe;' if engine else b'normal application')
+                if asset:
+                    z.writestr('assets/vyde_diagnostic_po_token.html', 'token asset')
+            return zipfile.ZipFile(stream)
+        with archive() as z:
+            verifier.verify_engine_boundary(z, 'com.vyde.android')
+        for engine, asset in [(True, False), (False, True), (True, True)]:
+            with archive(engine, asset) as z, self.assertRaisesRegex(SystemExit, 'leaked'):
+                verifier.verify_engine_boundary(z, 'com.vyde.android')
+        with archive(True, True) as z:
+            verifier.verify_engine_boundary(z, 'com.vyde.android.diagnostic')
+        with archive() as z, self.assertRaisesRegex(SystemExit, 'missing its engine'):
+            verifier.verify_engine_boundary(z, 'com.vyde.android.diagnostic')
+
     def test_numbered_signer(self):
         result = self.verify()['artifacts'][0]
         self.assertEqual(result['signerCertificateSha256'], [DIGEST])

@@ -15,8 +15,22 @@ import java.nio.ByteBuffer
 
 /** Platform AAC demux only: no transcoding, FFmpeg, extractor or GPL dependency. */
 class VydeMediaModule : Module() {
+  private var diagnostic: EngineDiagnosticBackend? = null
+  @Synchronized private fun diagnosticBackend(): EngineDiagnosticBackend {
+    diagnostic?.let { return it }
+    val context = requireNotNull(appContext.reactContext).applicationContext
+    val type = try { Class.forName("com.vyde.media.engine.DiagnosticBackend") }
+      catch (_: ClassNotFoundException) { throw IllegalStateException("Install the separate Vyde Engine Diagnostic APK.") }
+    return (type.getConstructor(android.content.Context::class.java).newInstance(context) as EngineDiagnosticBackend).also { diagnostic = it }
+  }
+
   override fun definition() = ModuleDefinition {
     Name("VydeMedia")
+    AsyncFunction("resolveDiagnostic") Coroutine { videoId: String -> diagnosticBackend().resolve(videoId) }
+    AsyncFunction("playDiagnostic") { planId: String, option: Int, subtitle: Int -> diagnosticBackend().play(planId, option, subtitle) }
+    AsyncFunction("cancelDiagnostic") { diagnostic?.cancel() }
+    OnDestroy { diagnostic?.close() }
+
     AsyncFunction("extractAudio") Coroutine { inputUri: String, outputUri: String ->
       withContext(Dispatchers.IO) { extractAudio(privateFile(inputUri), privateFile(outputUri)) }
     }

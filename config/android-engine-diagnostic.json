@@ -1,0 +1,20 @@
+{
+  "extractor": {
+    "repository": "https://github.com/libre-tube/NewPipeExtractor",
+    "revision": "894ae973d29b7c26502c72834bad636a72e345ca",
+    "artifact": "com.github.libre-tube:NewPipeExtractor:894ae97",
+    "sha256": "2826c16d03a788261b65f491d317dd38c36c907b209c03139637c8cced576c6f"
+  },
+  "libretube": {
+    "repository": "https://github.com/libre-tube/LibreTube",
+    "revision": "21f35280164c16801e3191e4915ee1b544006c2f",
+    "files": {
+      "PoTokenWebView.kt": "8101bc665d17d9ccd6a3c5ba976d028e03366a36f9c14b620bae49382c58eabb",
+      "JavaScriptUtil.kt": "99807f8e36e1a43b3247c181a55c32e978e8c4c41963c0d6f00536f1e94568ad",
+      "po_token.html": "c81d28571322aae47a35fdacd1aac4285213b44d59666688148d48c85904b0e3",
+      "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    }
+  },
+  "applicationId": "com.vyde.android.diagnostic",
+  "productionEngineChanged": false
+}

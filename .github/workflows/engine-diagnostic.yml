@@ -1,0 +1,70 @@
+name: Android media engine diagnostic
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vyde-engine-diagnostic
+  cancel-in-progress: false
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VYDE_ENGINE_DIAGNOSTIC: '1'
+      APK_VARIANT: debug
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.16.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: pnpm install --frozen-lockfile
+      - name: Regression and TypeScript gates
+        run: |
+          pnpm test
+          pnpm --filter @workspace/vyde run typecheck
+      - name: Verify engine artifact and prepare pinned sources
+        run: python3 scripts/ci/prepare_engine_diagnostic.py
+      - name: Prepare isolated Android project
+        working-directory: artifacts/vyde
+        run: |
+          pnpm exec expo prebuild --platform android --no-install
+          cat >> android/app/build.gradle <<'GRADLE'
+          react { debuggableVariants = [] }
+          android {
+            compileOptions {
+              coreLibraryDesugaringEnabled true
+              sourceCompatibility JavaVersion.VERSION_17
+              targetCompatibility JavaVersion.VERSION_17
+            }
+          }
+          dependencies { coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5' }
+          GRADLE
+      - name: Compile diagnostic adapter
+        working-directory: artifacts/vyde/android
+        run: ./gradlew :vyde-media:compileDebugKotlin --no-daemon
+      - name: Build diagnostic APK
+        working-directory: artifacts/vyde/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Verify isolated APK and embedded bundle
+        env:
+          EXPECTED_ANDROID_PACKAGE: com.vyde.android.diagnostic
+        run: python3 scripts/ci/verify_android_apk.py
+      - name: Upload diagnostic APK and matching source
+        uses: actions/upload-artifact@v4
+        with:
+          name: vyde-engine-diagnostic-with-source
+          path: |
+            artifacts/vyde/android/app/build/outputs/apk/debug/*.apk
+            artifacts/vyde/android/app/build/outputs/apk/debug/apk-provenance.json
+            engine-diagnostic-source/
+          if-no-files-found: error
+          retention-days: 14
