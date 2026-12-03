@@ -4,7 +4,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: vyde-engine-diagnostic
+  group: vyde-engine-diagnostic-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   diagnostic:
