@@ -11,7 +11,7 @@ Date: 5 December 2026. Application source: `6cf91868ad73072686e7bf33e50738c1c48e
 | 3 — Journal and storage | `f2b33de` | Indexed job lookups and cheap ownership checks; strict native filename helpers; storage loading/errors distinct from zero | 40 storage/transfer cases; SQLite query plans use primary-key/unique-name searches |
 | 4 — Export | `6cf9186` | Authoritative current-completion getter, delete/reset barriers, revalidation after awaits, MIME preservation and recoverable share errors | 23 export/provider cases |
 
-The complete **342-case Node suite passes**, with no skipped cases. Typechecks also pass in [Actions run 47528275781](https://github.com/mugmarp/Vyde/actions/runs/47528275781). Both native variants compiled, and both bundle exports passed. Downloaded JUnit XML from artifact 15936311782 confirms **20 native tests passed, 0 failed, 0 skipped** (14 HTTP + 6 publication). APK packaging/signing is still running at this checkpoint. The separate advisory candidate probe reported exit 1 under its existing non-blocking policy; it is not counted as a production/native playback acceptance result. No local build/typecheck/export/Gradle task ran.
+The complete **342-case Node suite passes**, with no skipped cases. Typechecks also pass in [Actions run 47528275781](https://github.com/mugmarp/Vyde/actions/runs/47528275781). Both native variants compiled, and both bundle exports passed. Downloaded JUnit XML from artifact 15936311782 confirms **20 native tests passed, 0 failed, 0 skipped** (14 HTTP + 6 publication). The complete run is now successful: both APKs assembled, release signing and identity checks passed, and artifacts uploaded. The separate advisory candidate probe reported exit 1 under its existing non-blocking policy; it is not counted as a production/native playback acceptance result. No local build/typecheck/export/Gradle task ran.
 
 ## Audit correction
 
@@ -31,3 +31,7 @@ Sharing is an OS handoff: a successful share invocation is not proof a receiving
 4. Complete a finite video/audio file, play and seek it offline after restart, export it and open the exported file in an independent player.
 
 Broader product work remains in the master plan: background source resolution, required paired/segmented transport, HD merging, genuine MP3 conversion, offline caption assets, account synchronization and release qualification. These fixes do not remove or declare those capabilities complete.
+
+## Final CI artifact checkpoint
+
+[Release APK](https://github.com/mugmarp/Vyde/actions/runs/47528275781/artifacts/15936474215) and [debug APK](https://github.com/mugmarp/Vyde/actions/runs/47528275781/artifacts/15936513965) contain application source `6cf9186`; later documentation commits do not change that embedded revision. CI verification logs confirm installable release-key signing, package `com.vyde.android`, APK SHA-256 `67a00ce4c533df4bd41ff392c889db4002b26cf5c473ea42f79ddd84d0e5cff1` and the unchanged release signer `72e2ca470b55cfc0f80570e64e82ea5de550e602c637179b712dad3db4a957b6`. Native test XML was downloaded and read directly. APK provenance here comes from CI verification logs; no local APK execution or Android runtime acceptance is claimed.

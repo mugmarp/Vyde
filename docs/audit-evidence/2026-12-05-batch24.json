@@ -2,7 +2,7 @@
   "date": "2026-12-05",
   "sourceCommit": "6cf91868ad73072686e7bf33e50738c1c48e641a",
   "ciRun": 47528275781,
-  "ciConclusion": null,
+  "ciConclusion": "success",
   "nodeTests": {
     "tests": 342,
     "failures": 0,
@@ -30,7 +30,7 @@
       }
     ]
   },
-  "apkPackaging": "pending",
+  "apkPackaging": "debug and signed release passed identity verification and uploaded",
   "phases": [
     {
       "phase": 1,
@@ -71,6 +71,25 @@
     "sharing invocation is not evidence of export receipt"
   ],
   "releaseAccepted": false,
-  "ciStatus": "in_progress",
-  "advisoryProbe": "Non-blocking candidate probe reported exit 1; the job continues by design. It is not the production/native media acceptance gate."
+  "ciStatus": "completed",
+  "advisoryProbe": "Non-blocking candidate probe reported exit 1; the job continues by design. It is not the production/native media acceptance gate.",
+  "artifacts": {
+    "debug": 15936513965,
+    "release": 15936474215,
+    "nativeTests": 15936311782,
+    "web": 15936292014
+  },
+  "releaseProvenance": {
+    "source": "CI APK verification log for job 145699782587",
+    "sourceCommit": "6cf91868ad73072686e7bf33e50738c1c48e641a",
+    "package": "com.vyde.android",
+    "installable": true,
+    "signing": "release-key",
+    "debuggable": false,
+    "bytes": 103725100,
+    "sha256": "67a00ce4c533df4bd41ff392c889db4002b26cf5c473ea42f79ddd84d0e5cff1",
+    "signerCertificateSha256": [
+      "72e2ca470b55cfc0f80570e64e82ea5de550e602c637179b712dad3db4a957b6"
+    ]
+  }
 }
