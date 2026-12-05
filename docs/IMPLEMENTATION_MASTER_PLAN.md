@@ -1,12 +1,18 @@
 # Vyde implementation master plan
 
-Updated: 2026-11-21 (Africa/Kampala)
+Updated: 2026-12-05 (Africa/Kampala)
 
-Status: implementation started. Phase 00 build work and phase 01 containment are in progress; see [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) for commits, checks and remaining gates. No native engine or license change has been selected.
+Status: CI build/signing and regression foundations are established. Playback/captions retain the owner-tested baseline; native download recovery and its audit fixes are implemented for CI/runtime qualification. The broader data, transport, processing, account and release phases remain partial. See [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) for commits and evidence. The GPL extractor candidate remains isolated; it has not replaced the default engine.
 
 Audit baseline: `3aa29843226feae89fae270b7822333fc08f7166` plus the three preserved local application corrections. See the [fresh systematic re-audit](SYSTEMATIC_REAUDIT_2026-11-20.md) for executed checks, seven reproduced defects, source findings, and limits.
 
 This is the current execution plan. It supersedes sequencing and unresolved product assumptions in [ANDROID_CONTINUATION_PLAN.md](ANDROID_CONTINUATION_PLAN.md). Earlier roadmap/audit documents remain historical context; their completion percentages do not establish acceptance under this plan.
+
+## Download implementation checkpoint — 5 December 2026
+
+[ADR-006](decisions/ADR-006_PERSISTENT_ANDROID_DOWNLOADS.md) records the platform JobScheduler/SQLite/OkHttp transfer foundation. Batch 23 built successfully, including 14 HTTP tests, but a lifecycle re-audit found further defects. Batch 24 fixes these in four committed phases: publication/fresh-source recovery, stale observer cancellation, indexed journal access/storage semantics, and safe export handling. All 342 Node cases and typechecks pass; native compilation and 20-case native verification are new Actions gates for source `6cf9186`. See [the fix ledger](audits/2026-12-05_DOWNLOAD_FIX_PHASES.md).
+
+This advances phase 06 and parts of phase 07 without closing their exit gates. Background extractor refresh, required segmented/paired download transports, bounded app-level concurrency, separate-track merging, MP3 conversion, direct MediaStore/SAF export and offline caption assets remain work. Screen-off, process death, reboot, low storage and actual offline playback/export need Android runtime evidence. The corrected storage audit establishes that pinned Expo/native Android use the same directory; storage error/helper handling is addressed without inventing a second root.
 
 ## Updated runtime baseline — 3 December 2026
 

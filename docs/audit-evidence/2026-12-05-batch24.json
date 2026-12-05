@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-05",
+  "sourceCommit": "6cf91868ad73072686e7bf33e50738c1c48e641a",
+  "ciRun": 47528275781,
+  "ciConclusion": null,
+  "nodeTests": {
+    "tests": 342,
+    "failures": 0,
+    "skipped": 0
+  },
+  "typechecks": "passed in Actions",
+  "exports": "web and Android Hermes passed in Actions",
+  "nativeCompilation": "debug and release passed in Actions",
+  "nativeJUnit": {
+    "artifact": 15936311782,
+    "reports": [
+      {
+        "suite": "PublicationRecoveryTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "TransferEngineTest",
+        "tests": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ]
+  },
+  "apkPackaging": "pending",
+  "phases": [
+    {
+      "phase": 1,
+      "commits": [
+        "61c068d",
+        "5d6e1de"
+      ],
+      "scope": "claimed publication recovery, invalid-output isolation, fresh refusal resolution and expiry forwarding"
+    },
+    {
+      "phase": 2,
+      "commits": [
+        "6c88a1d"
+      ],
+      "scope": "observer generation ownership for late refresh outcomes"
+    },
+    {
+      "phase": 3,
+      "commits": [
+        "f2b33de"
+      ],
+      "scope": "indexed journal access, strict physical file helpers and storage error semantics"
+    },
+    {
+      "phase": 4,
+      "commits": [
+        "6cf9186"
+      ],
+      "scope": "current-completion export ownership, file validation and recoverable sharing errors"
+    }
+  ],
+  "storageAuditCorrection": "Pinned Expo Android and the native worker share context.filesDir. The original separate-root mock did not establish omitted native storage bytes on Android. Valid helper/error-handling gaps are addressed and shared-root counts are tested.",
+  "androidRuntimeAcceptance": false,
+  "integrationLimits": [
+    "publication JVM cases use controlled validation/journal callbacks, not Android SQLite/JobService",
+    "local SQLite query plans are not Android latency benchmarks",
+    "no current phone or running Waydroid",
+    "sharing invocation is not evidence of export receipt"
+  ],
+  "releaseAccepted": false,
+  "ciStatus": "in_progress",
+  "advisoryProbe": "Non-blocking candidate probe reported exit 1; the job continues by design. It is not the production/native media acceptance gate."
+}
