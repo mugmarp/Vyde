@@ -48,3 +48,10 @@ test('a completed row without a usable local file is rejected',async t=>{
 test('paused jobs can be reattached after JS restart without creating another transfer',async t=>{
  const f=fixture(t);f.setJobs([{...base,status:'paused',bytes:10,total:20,progress:0.5}]);const rows=await f.api.list();const task=f.api.observe(rows[0],f.options);await task.resume();assert.equal(f.enqueues.length,0);assert.equal(f.jobs[0].status,'queued');
 });
+
+test('a refreshed source that is refused again cannot create an automatic refresh loop',async t=>{
+ const f=fixture(t);let lookups=0;const task=await f.start({recoverSource:async()=>{lookups++;return {...f.options,uri:'https://example.com/new'};}});
+ f.jobs[0].status='needs-source';await f.api.refreshObservers();await settle();assert.equal(f.replacements.length,1);
+ f.jobs[0].status='needs-source';await f.api.refreshObservers();await settle();assert.equal(lookups,1);
+ await task.resume();assert.equal(lookups,2);
+});

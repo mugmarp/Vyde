@@ -214,7 +214,7 @@ jobs:
           reports = list(pathlib.Path('artifacts/vyde/modules/vyde-media/android/build/test-results/testDebugUnitTest').glob('TEST-*.xml'))
           suites = [ET.parse(path).getroot() for path in reports]
           transfer = [suite for suite in suites if suite.get('name') == 'com.vyde.media.download.TransferEngineTest']
-          assert transfer and sum(int(s.get('tests', 0)) for s in transfer) >= 12, 'Missing native download cases'
+          assert transfer and sum(int(s.get('tests', 0)) for s in transfer) >= 13, 'Missing native download cases'
           assert all(int(s.get('failures', 0)) == 0 and int(s.get('errors', 0)) == 0 and int(s.get('skipped', 0)) == 0 for s in transfer), 'Native download cases failed or skipped'
           PYTEST
 

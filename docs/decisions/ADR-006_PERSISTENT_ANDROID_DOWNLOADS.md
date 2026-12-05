@@ -32,7 +32,7 @@ Deletion and reset stop the owned worker, wait for termination and remove its kn
 
 ## Verification
 
-Node tests exercise native boundary ownership, metadata persistence, restart attachment, reset/delete races, stale polls and bounded link refresh. JVM MockWebServer tests exercise interrupted transfers, validator/range safety, crash-tail trimming, truncation, temporary failures, cancellation and container checks. Actions compiles Kotlin and runs these tests; XML evidence must include the download suite with at least 12 unskipped successful cases. Typechecks, exports and APK packaging also run only in Actions.
+Node tests exercise native boundary ownership, metadata persistence, restart attachment, reset/delete races, stale polls and bounded link refresh. JVM MockWebServer tests exercise interrupted transfers, validator/range safety, crash-tail trimming, truncation, temporary failures, cancellation and container checks. Actions compiles Kotlin and runs these tests; XML evidence must include the download suite with at least 13 unskipped successful cases. Typechecks, exports and APK packaging also run only in Actions.
 
 Neither a passing JVM suite nor APK compilation proves JobScheduler lifecycle behavior or audible offline media. Before release, test a completed file offline, interrupt a large transfer repeatedly, restart the app/process, reboot, pause/resume/remove/reset during transfer and processing, expire a signed URL, change network, and inspect that no partial file is exposed as complete.
 

@@ -28,6 +28,10 @@ class TransferEngineTest {
     val complete = run(); assertEquals(20L, complete.bytes); assertEquals(content, file.readText())
     server.takeRequest(); val resumed = server.takeRequest(); assertEquals("bytes=$offset-", resumed.getHeader("Range")); assertEquals("\"v1\"", resumed.getHeader("If-Range"))
   }
+  @Test fun fullyCheckpointedMediaNeedsNoNetworkEvenWithoutAValidator() {
+    file.writeText(content); saved = TransferCheckpoint(20, 20)
+    assertEquals(20L, run().bytes); assertEquals(0, server.requestCount)
+  }
   @Test fun partialBytesWithoutAValidatorAreDiscardedOnRetry() {
     server.enqueue(response().removeHeader("ETag").setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE))
     assertThrows(NetworkFailure::class.java) { run() }; assertEquals(0L, saved.bytes)

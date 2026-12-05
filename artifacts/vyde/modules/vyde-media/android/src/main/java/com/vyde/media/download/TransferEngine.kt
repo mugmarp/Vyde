@@ -26,7 +26,7 @@ class TransferEngine(private val client: OkHttpClient = OkHttpClient.Builder()
   fun transfer(source: TransferSource, file: File, saved: TransferCheckpoint,
                active: () -> Boolean, checkpoint: (TransferCheckpoint) -> Unit): TransferCheckpoint {
     var state = saved
-    if (!file.exists() || file.length() < state.bytes || (state.bytes > 0 && strongEtag(state.etag) == null && state.modified == null)) state = TransferCheckpoint(total = source.expectedBytes)
+    if (!file.exists() || file.length() < state.bytes || (state.bytes > 0 && state.bytes != state.total && strongEtag(state.etag) == null && state.modified == null)) state = TransferCheckpoint(total = source.expectedBytes)
     file.parentFile?.mkdirs()
     java.io.RandomAccessFile(file, "rw").use { it.setLength(state.bytes) }
     checkpoint(state)
