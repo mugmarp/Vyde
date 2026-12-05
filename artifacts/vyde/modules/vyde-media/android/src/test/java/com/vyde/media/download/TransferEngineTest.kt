@@ -48,6 +48,15 @@ class TransferEngineTest {
     server.enqueue(response(content.reversed()).setHeader("ETag", "\"v2\""))
     run(); server.takeRequest(); assertNull(server.takeRequest().getHeader("Range")); assertEquals(content.reversed(), file.readText())
   }
+  @Test fun redirectTargetsCannotAuthorizeAppendingWithAReusedValidator() {
+    file.writeText("abcdefghij"); saved = TransferCheckpoint(10, 20, "\"v1\"")
+    server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "/different-resource"))
+    server.enqueue(response("0123456789").setResponseCode(206).setHeader("Content-Range", "bytes 10-19/20"))
+    server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "/different-resource"))
+    server.enqueue(response(content.reversed()))
+    run(); assertEquals(content.reversed(), file.readText())
+    server.takeRequest(); server.takeRequest(); assertNull(server.takeRequest().getHeader("Range"))
+  }
   @Test fun uncommittedCrashTailIsTrimmedToDurableCheckpoint() {
     file.writeText(content); saved = TransferCheckpoint(10, 20, "\"v1\"")
     server.enqueue(response(content.substring(10)).setResponseCode(206).setHeader("Content-Range", "bytes 10-19/20"))

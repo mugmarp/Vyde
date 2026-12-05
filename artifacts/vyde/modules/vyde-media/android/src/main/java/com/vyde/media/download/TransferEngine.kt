@@ -40,7 +40,8 @@ class TransferEngine(private val client: OkHttpClient = OkHttpClient.Builder()
       }
       request.header("Accept-Encoding", "identity")
       if (offset > 0) request.header("Range", "bytes=$offset-").header("If-Range", requireNotNull(state.etag ?: state.modified))
-      val currentCall = client.newCall(request.build()); call = currentCall
+      val builtRequest = request.build()
+      val currentCall = client.newCall(builtRequest); call = currentCall
       val response = try { currentCall.execute() } catch (_: IOException) {
         if (!active()) throw TransferStopped()
         throw NetworkFailure("Connection interrupted. Waiting to retry.")
@@ -66,6 +67,12 @@ class TransferEngine(private val client: OkHttpClient = OkHttpClient.Builder()
         val modified = if (r.headers.values("ETag").isEmpty() && r.headers.values("Last-Modified").size == 1 && r.headers.values("Date").size == 1) strongLastModified(r.header("Last-Modified"), r.header("Date")) else null
         var expectedEnd: Long
         if (r.code == 206) {
+          if (offset > 0 && r.request.url != builtRequest.url) {
+            // A validator belongs to its resource, not another redirect target.
+            state = TransferCheckpoint(total = source.expectedBytes)
+            java.io.RandomAccessFile(file, "rw").use { it.setLength(0) }; checkpoint(state)
+            return@use
+          }
           val range = Regex("bytes (\\d+)-(\\d+)/(\\d+)").matchEntire(r.header("Content-Range") ?: "")
             ?: throw InvalidResponse("The server returned an invalid byte range.")
           val values = range.groupValues.drop(1).map { it.toLongOrNull() ?: throw InvalidResponse("Invalid range size.") }
