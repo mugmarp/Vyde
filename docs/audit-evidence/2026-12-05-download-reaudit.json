@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-05",
+  "sourceCommit": "1b368024b7f8ae5fb0b1569cfa459dbd51e02b88",
+  "ciRun": 47500008832,
+  "ciConclusion": "success",
+  "nodeTests": 316,
+  "nativeJUnit": {
+    "suite": "com.vyde.media.download.TransferEngineTest",
+    "tests": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "artifact": 15924322110
+  },
+  "reproductions": {
+    "lateRefreshFailure": {
+      "afterPause": "paused",
+      "afterLateAbort": "needs-source",
+      "actualNativeStatus": "paused"
+    },
+    "nativeStorageAccounting": {
+      "nativeSizeBytes": 10485760,
+      "reportedStorageMB": 0,
+      "strictInspectionExists": true,
+      "legacyFileExists": false
+    },
+    "audioFallbackRecovery": {
+      "freshLookups": 0,
+      "reusedRefusedSource": true,
+      "expiryForwarded": false
+    }
+  },
+  "androidRuntimeTested": false,
+  "findingsFixed": false,
+  "releaseApk": {
+    "artifact": 15924573888,
+    "package": "com.vyde.android",
+    "installable": true,
+    "signing": "release-key",
+    "bytes": 103725100,
+    "sha256": "e537fc063936d830f07725252d5be67e0baf591148cfb577152ae4de9aaabcc9",
+    "signerCertificateSha256": "72e2ca470b55cfc0f80570e64e82ea5de550e602c637179b712dad3db4a957b6",
+    "downloadedHashMatchesProvenance": true
+  }
+}
