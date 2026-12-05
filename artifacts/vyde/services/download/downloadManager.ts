@@ -1,9 +1,9 @@
 /**
  * Download Manager
  *
- * Provides real binary file downloads using expo-file-system.
- * Downloads are written to FileSystem.documentDirectory/vyde-downloads/
- * and can be resumed, paused, and deleted.
+ * Android transfers are owned by the native persistent job journal; JavaScript
+ * observes their state. Older builds and other platforms retain the Expo adapter.
+ * Use inspectDownload() to resolve a logical filename to its actual offline URI.
  *
  * Usage:
  *   const task = await DownloadManager.start({ videoId, uri, fileName, onProgress });
@@ -94,7 +94,7 @@ async function ensureDir(): Promise<void> {
 }
 
 /**
- * Returns the full local file:// URI for a given filename.
+ * Returns the legacy storage URI. Native physical outputs require inspectDownload().
  */
 export function localUri(fileName: string): string {
   if (!/^[\w.-]+$/.test(fileName) || fileName === '.' || fileName === '..') {

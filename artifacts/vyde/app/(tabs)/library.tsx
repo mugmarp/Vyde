@@ -9,7 +9,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LocalVideoMetadata, Playlist, useAppContext } from '@/context/AppContext';
-import * as Sharing from 'expo-sharing';
+import { exportCompletedDownload } from '@/services/download/exportDownload';
 import * as DownloadManager from '@/services/download/downloadManager';
 import { storedDownloadFileName } from '@/domain/download';
 
@@ -106,7 +106,7 @@ export default function LibraryScreen() {
   const {
     playlists, likedVideoIds, savedVideoIds, history, downloads, videoCatalog, isHydrated, storageError,
     createPlaylist, addVideoToPlaylist, removeVideoFromPlaylist, deletePlaylist,
-    removeDownload, clearDownloads, pauseDownload, resumeDownload, toggleLike, toggleSave,
+    removeDownload, clearDownloads, pauseDownload, resumeDownload, getDownloadForExport, toggleLike, toggleSave,
   } = useAppContext();
   const [tab, setTab] = useState<LibraryTab>('saved');
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
@@ -401,14 +401,10 @@ export default function LibraryScreen() {
                       <TouchableOpacity
                         style={s.removeButton}
                         onPress={async () => {
-                          const available = await Sharing.isAvailableAsync();
-                          if (available) {
-                            await Sharing.shareAsync(item.uri!, {
-                              mimeType: item.mimeType ?? (item.format === 'audio' ? 'audio/mp4' : 'video/mp4'),
-                              dialogTitle: `Export ${item.title}`,
-                            });
-                          } else {
-                            Alert.alert('Sharing unavailable', 'OS Share Sheet is not available on this device.');
+                          try {
+                            await exportCompletedDownload(() => getDownloadForExport(storedDownloadFileName(item)));
+                          } catch (error) {
+                            Alert.alert('Export failed', error instanceof Error ? error.message : 'The file could not be exported. Please retry.');
                           }
                         }}
                         hitSlop={10}

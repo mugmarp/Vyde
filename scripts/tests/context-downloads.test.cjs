@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { providerFixture } = require('./helpers/provider-fixture.cjs');
+const { deferred } = require('./helpers/load-typescript.cjs');
 
 test('removing an incomplete download cancels its destination without a local URI', async () => {
   const f = providerFixture();
@@ -111,4 +112,18 @@ test('late resume cannot resurrect a job removed during recovery',async()=>{
  const job={id:7,videoId:'abcdefghijk',fileName:'abcdefghijk.mp4',title:'Recovered',channel:'',thumbnail:'',format:'mp4',status:'failed',progress:0,downloadedAt:1};
  const f=providerFixture({persistentJobs:[job],resumeOperation:()=>gate.promise});await f.render();let c=await f.render();
  const resume=c.resumeDownload(job.fileName);await c.removeDownload(job.videoId,job.fileName);gate.resolve({...job,status:'queued'});await resume;c=await f.render();assert.equal(c.downloads.length,0);
+});
+
+test('export ownership is unavailable as soon as deletion starts and returns after a failed delete',async()=>{
+ const gate=deferred(),f=providerFixture({deleteOperation:()=>gate.promise});await f.render();let c=await f.render();
+ c.addDownload({videoId:'fixture',title:'Video',fileName:'fixture.mp4',format:'mp4',status:'completed',progress:1,uri:'file:///fixture.mp4'});
+ const selected=c.getDownloadForExport('fixture.mp4');assert.ok(selected);
+ const removing=c.removeDownload('fixture','fixture.mp4');await f.render();assert.equal(c.getDownloadForExport('fixture.mp4'),undefined);
+ gate.reject(new Error('busy file'));assert.equal(await removing,false);assert.equal(c.getDownloadForExport('fixture.mp4'),selected);
+});
+test('local-data reset blocks export before database reset completes',async()=>{
+ const gate=deferred(),f=providerFixture({writeOperation:async method=>{if(method==='resetAllLocalData')await gate.promise;}});await f.render();let c=await f.render();
+ c.addDownload({videoId:'fixture',title:'Video',fileName:'fixture.mp4',format:'mp4',status:'completed',progress:1,uri:'file:///fixture.mp4'});
+ assert.ok(c.getDownloadForExport('fixture.mp4'));const clearing=c.clearLocalData();assert.equal(c.getDownloadForExport('fixture.mp4'),undefined);
+ gate.resolve();await clearing;assert.equal(c.getDownloadForExport('fixture.mp4'),undefined);
 });

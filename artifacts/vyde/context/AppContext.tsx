@@ -77,6 +77,7 @@ interface AppContextType {
   updateDownloadJob: (lease: DownloadLease, progress: number, status: Exclude<OfflineDownloadItem['status'], 'completed'>, message?: string) => boolean;
   pauseDownload: (fileName: string) => Promise<void>;
   resumeDownload: (fileName: string) => Promise<void>;
+  getDownloadForExport: (fileName: string) => OfflineDownloadItem | undefined;
   completeDownloadJob: (lease: DownloadLease, uri: string, sizeBytes?: number) => boolean;
   removeDownload: (videoId: string, fileName?: string) => Promise<boolean>;
   updateDownloadProgress: (videoId: string, progress: number, status?: OfflineDownloadItem['status'], fileName?: string) => void;
@@ -553,6 +554,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch (error) { if (ownsDownload(lease)) downloadOperations.current.delete(name); throw error; }
   }, []);
 
+  const getDownloadForExport = useCallback((name: string): OfflineDownloadItem | undefined => {
+    if (!downloadsReady.current || resettingDownloads.current || downloadOperations.current.has(name)) return undefined;
+    return downloadsRef.current.find(item => storedDownloadFileName(item) === name && item.status === 'completed');
+  }, []);
+
   const deleteDownloadAsset = useCallback((item: OfflineDownloadItem): Promise<boolean> => {
     const name = storedDownloadFileName(item);
     const pending = downloadOperations.current.get(name);
@@ -670,7 +676,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     removeVideoFromPlaylist,
     deletePlaylist,
     addDownload, getDownloadEpoch, beginDownload, startDownloadJob, updateDownloadJob, completeDownloadJob,
-    removeDownload, pauseDownload, resumeDownload,
+    removeDownload, pauseDownload, resumeDownload, getDownloadForExport,
     updateDownloadProgress,
     subscriptions,
     isSubscribed,
@@ -683,7 +689,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     playlists, likedVideoIds, savedVideoIds, history, downloads, videoCatalog, hydrated, storageError,
     subscriptions, isSubscribed, toggleSubscription, googleUser, disconnectGoogle,
     toggleLike, toggleSave, recordHistory, createPlaylist, addVideoToPlaylist,
-    removeVideoFromPlaylist, deletePlaylist, addDownload, getDownloadEpoch, beginDownload, startDownloadJob, updateDownloadJob, completeDownloadJob, removeDownload, pauseDownload, resumeDownload, updateDownloadProgress,
+    removeVideoFromPlaylist, deletePlaylist, addDownload, getDownloadEpoch, beginDownload, startDownloadJob, updateDownloadJob, completeDownloadJob, removeDownload, pauseDownload, resumeDownload, getDownloadForExport, updateDownloadProgress,
     clearHistory, clearLocalData, clearDownloads,
   ]);
 
