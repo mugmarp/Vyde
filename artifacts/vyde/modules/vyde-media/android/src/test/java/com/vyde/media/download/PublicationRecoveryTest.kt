@@ -7,6 +7,12 @@ import java.io.File
 class PublicationRecoveryTest {
   private fun output() = File.createTempFile("vyde-publication", ".mp4").apply { writeText("media") }
 
+  @Test fun rescheduledPublicationKeepsRecoveryButPausedAndDeletedJobsDoNot() {
+    for (status in listOf("publishing", "queued", "waiting-network", "retrying")) assertTrue(PublicationRecovery.eligible(status, 5))
+    for (status in listOf("paused", "cancelled", "completed", "failed", "needs-source")) assertFalse(PublicationRecovery.eligible(status, 5))
+    assertFalse(PublicationRecovery.eligible("queued", 0))
+  }
+
   @Test fun invalidRecoveredOutputDoesNotBlockAnotherCompletion() {
     val bad = output(); val good = output()
     val states = mutableListOf<String>()

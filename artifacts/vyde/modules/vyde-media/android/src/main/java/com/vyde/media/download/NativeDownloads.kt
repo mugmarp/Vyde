@@ -133,12 +133,12 @@ class NativeDownloads private constructor(private val context: Context) {
   }
   internal fun recoverPublication(id: Int, active: () -> Boolean = { true }): Boolean {
     val row = store.row(id) ?: return false
-    if (row.status != "publishing") return false
+    if (!PublicationRecovery.eligible(row.status, row.outputSize)) return false
     if (!recovering.add(id)) return true
     try {
       val claimed = lock(row.name).withLock {
         val current = store.row(id) ?: return@withLock null
-        if (!active() || current.status != "publishing" || !store.output(current).exists()) return@withLock null
+        if (!active() || !PublicationRecovery.eligible(current.status, current.outputSize) || !store.output(current).exists()) return@withLock null
         store.claimPublication(id)
       } ?: return false
       PublicationRecovery.recover(store.output(claimed), claimed.outputSize,

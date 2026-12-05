@@ -53,8 +53,9 @@ internal class DownloadStore(context: Context) : SQLiteOpenHelper(context, "vyde
     return requireNotNull(row(id))
   }
   @Synchronized fun claimPublication(id: Int): DownloadRow {
-    check(row(id)?.status == "publishing") { "Publication is no longer recoverable." }
-    update(id, ContentValues().apply { put("run", UUID.randomUUID().toString()) })
+    val current = requireNotNull(row(id))
+    check(PublicationRecovery.eligible(current.status, current.outputSize)) { "Publication is no longer recoverable." }
+    update(id, ContentValues().apply { put("status", "publishing"); put("run", UUID.randomUUID().toString()) })
     return requireNotNull(row(id))
   }
   @Synchronized fun owns(id: Int, run: String?): Boolean {
