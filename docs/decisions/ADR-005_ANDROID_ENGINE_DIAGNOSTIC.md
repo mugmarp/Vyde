@@ -49,3 +49,8 @@ The current playback adapter uses one web User-Agent. Correct source-client-spec
 5. Choose an engine only from same-content/environment comparisons. Physical-device lifecycle/hardware coverage remains a later necessary gate when a suitable device is available.
 
 No engine promotion follows from Node tests, typechecking or APK compilation. The owner-confirmed working baseline is preserved while CI verifies this separate prototype.
+
+
+## Build evidence — verified 5 December
+
+The isolated prototype is now packaged and available: run 47120017999/source `30258a1` passed regressions, typechecks, Kotlin compilation, native unit-test task, signing/package verification and source-bundle upload. Ordinary run 47118974198/source `2fa1b27` also passed, including signed-release packaging and exclusion of the experimental engine. See [recorded evidence](../audit-evidence/2026-12-05-batch22.json). This satisfies the prototype build gate; runtime comparison and engine promotion remain pending. Waydroid was stopped at the latest read-only check.

@@ -1,0 +1,129 @@
+{
+  "recordedAt": "2026-12-05",
+  "normal": {
+    "variant": "release",
+    "sourceCommit": "2fa1b27db8433d2214be66c6929685bb43b68f5c",
+    "run": "https://github.com/mugmarp/Vyde/actions/runs/47118974198",
+    "artifacts": [
+      {
+        "file": "app-release.apk",
+        "bytes": 103675948,
+        "sha256": "5a9196abbd9d157bc581b460c390af7c97916207539d2516e3f0d1244c1252b2",
+        "package": "com.vyde.android",
+        "versionName": "1.0.0",
+        "versionCode": "1",
+        "debuggable": false,
+        "signing": "release-key",
+        "installable": true,
+        "signerCertificateSha256": [
+          "72e2ca470b55cfc0f80570e64e82ea5de550e602c637179b712dad3db4a957b6"
+        ]
+      }
+    ]
+  },
+  "diagnostic": {
+    "variant": "debug",
+    "sourceCommit": "30258a15c6b5b569ed52d483ed24abdc751218a8",
+    "run": "https://github.com/mugmarp/Vyde/actions/runs/47120017999",
+    "artifacts": [
+      {
+        "file": "app-debug.apk",
+        "bytes": 212642146,
+        "sha256": "696b6c939dc4ae569024f9c73e585c4951e00b819fcdd0d029c678e33f46cf54",
+        "package": "com.vyde.android.diagnostic",
+        "versionName": "1.0.0",
+        "versionCode": "1",
+        "debuggable": true,
+        "signing": "debug-key",
+        "installable": true,
+        "signerCertificateSha256": [
+          "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c"
+        ]
+      }
+    ]
+  },
+  "artifacts": {
+    "normal": [
+      {
+        "id": 15732075155,
+        "name": "vyde-android-release-apk",
+        "digest": "sha256:7fd0f7d3c9a590f922242cf697d7910364c954f3c8364df07c951c76231bb209",
+        "expired": false
+      },
+      {
+        "id": 15730874190,
+        "name": "vyde-android-debug-apk",
+        "digest": "sha256:b2bac9f6a0da5190871cbb7843dc06b00ea660ce5fcb9822d49e170736975d96",
+        "expired": false
+      },
+      {
+        "id": 15725564103,
+        "name": "vyde-web-preview",
+        "digest": "sha256:a7211d9b4a592ff742febace4f329c91448ef855ce97b1ece9f3392ca00868ff",
+        "expired": false
+      }
+    ],
+    "diagnostic": [
+      {
+        "id": 15730514036,
+        "name": "vyde-engine-diagnostic-with-source",
+        "digest": "sha256:f024eb8f3da29a4137bb540b2fc1912737f9073d42439250a3bb8a58dd2ef00b",
+        "expired": false
+      }
+    ]
+  },
+  "verification": {
+    "nodeRegressions": {
+      "passed": 306,
+      "failed": 0
+    },
+    "normalWorkflow": {
+      "id": 47118974198,
+      "result": "success",
+      "includes": [
+        "typechecks",
+        "web export",
+        "Android Hermes export",
+        "debug APK",
+        "signed release APK",
+        "engine exclusion check"
+      ]
+    },
+    "diagnosticWorkflow": {
+      "id": 47120017999,
+      "result": "success",
+      "includes": [
+        "typechecks",
+        "pinned artifact/source preparation",
+        "native Kotlin compile",
+        "native unit-test task",
+        "debug APK",
+        "engine inclusion check",
+        "source bundle"
+      ]
+    },
+    "nativeTests": {
+      "task": ":vyde-media:testDebugUnitTest",
+      "result": "success",
+      "kotlinTestCompilation": "executed",
+      "testTaskNoSource": false,
+      "definedRequestCases": 4,
+      "junitXmlCountArchived": false
+    }
+  },
+  "runtime": {
+    "ownerReported": "Video and caption playback in caption-fix APK on Waydroid, reported Android 16 QR2; other capabilities not tested.",
+    "installedBaselineCommitVerified": false,
+    "agentReproducedPlayback": false,
+    "waydroidSessionAtAudit": "STOPPED",
+    "nativeCandidateRuntimeVerified": false,
+    "physicalDeviceAcceptance": false,
+    "openCapabilities": [
+      "SABR/UMP transport",
+      "native candidate downloads and processing",
+      "durable recovery",
+      "background/PiP",
+      "live timing"
+    ]
+  }
+}
