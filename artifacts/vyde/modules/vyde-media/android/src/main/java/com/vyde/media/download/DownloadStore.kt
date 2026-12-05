@@ -51,6 +51,11 @@ internal class DownloadStore(context: Context) : SQLiteOpenHelper(context, "vyde
     update(id, ContentValues().apply { put("status", "downloading"); put("run", UUID.randomUUID().toString()); putNull("error") })
     return requireNotNull(row(id))
   }
+  @Synchronized fun claimPublication(id: Int): DownloadRow {
+    check(row(id)?.status == "publishing") { "Publication is no longer recoverable." }
+    update(id, ContentValues().apply { put("run", UUID.randomUUID().toString()) })
+    return requireNotNull(row(id))
+  }
   @Synchronized fun owns(id: Int, run: String?) = row(id)?.let { it.run == run && it.status in listOf("downloading", "processing", "publishing") } == true
   @Synchronized fun checkpoint(id: Int, run: String?, state: TransferCheckpoint) {
     if (!owns(id, run)) throw TransferStopped()

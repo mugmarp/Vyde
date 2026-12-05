@@ -7,6 +7,7 @@ import type { DownloadTransferSource } from './downloadManager';
 export async function recoverStoredSource(videoId: string, fileName: string, signal: AbortSignal): Promise<DownloadTransferSource | null> {
   const video = fileName.endsWith('.mp4');
   const details = await fetchYouTubeVideo(videoId, video ? 'download-video' : 'download-audio', { signal });
+  if (signal.aborted) return null;
   const candidates = details.nativePlaybackCandidates.filter(source => {
     const mime = source.mimeType?.split(';')[0];
     if (fileName.endsWith('.m4a')) return source.contentType === 'audio' && (source.container === 'mp4' || mime === 'audio/mp4');

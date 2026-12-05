@@ -216,6 +216,9 @@ jobs:
           transfer = [suite for suite in suites if suite.get('name') == 'com.vyde.media.download.TransferEngineTest']
           assert transfer and sum(int(s.get('tests', 0)) for s in transfer) >= 14, 'Missing native download cases'
           assert all(int(s.get('failures', 0)) == 0 and int(s.get('errors', 0)) == 0 and int(s.get('skipped', 0)) == 0 for s in transfer), 'Native download cases failed or skipped'
+          publication = [suite for suite in suites if suite.get('name') == 'com.vyde.media.download.PublicationRecoveryTest']
+          assert publication and sum(int(s.get('tests', 0)) for s in publication) >= 5, 'Missing publication recovery cases'
+          assert all(int(s.get('failures', 0)) == 0 and int(s.get('errors', 0)) == 0 and int(s.get('skipped', 0)) == 0 for s in publication), 'Publication recovery cases failed or skipped'
           PYTEST
 
       - name: Upload Native Download Test Reports

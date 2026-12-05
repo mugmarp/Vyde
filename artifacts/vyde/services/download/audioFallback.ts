@@ -18,7 +18,7 @@ export async function resolveAudioFallback(
   if (!selected) return null;
   const size = Number(selected.source.contentLength);
   return {
-    fileName, uri: selected.source.uri, headers: selected.source.headers,
+    fileName, uri: selected.source.uri, headers: selected.source.headers, expiresAt: selected.source.expiresAt,
     expectedMimeType: 'video/mp4', processing: 'extract-audio',
     expectedBytes: Number.isSafeInteger(size) && size > 0 ? size : undefined,
   };

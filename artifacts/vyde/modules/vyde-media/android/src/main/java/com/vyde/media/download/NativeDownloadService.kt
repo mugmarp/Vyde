@@ -33,10 +33,12 @@ class NativeDownloadService : JobService() {
       var runToken: String? = null
       try {
         if (row.nextRetry > System.currentTimeMillis()) { retry = true; return@execute }
-        if (row.status == "publishing" && downloads.store.output(row).isFile && downloads.store.output(row).length() == row.outputSize) {
-          MediaValidation.check(downloads.store.output(row), row.data.optJSONObject("catalogue")?.optString("format") == "audio", row.data.optJSONObject("catalogue")?.optString("mimeType"))
-          downloads.lock(row.name).withLockValue { if (work.stopped.get()) throw TransferStopped(); downloads.store.complete(id) }
-          notify(params, row, "Ready offline", false); return@execute
+        if (downloads.recoverPublication(id) { !work.stopped.get() }) {
+          when (downloads.store.row(id)?.status) {
+            "completed" -> notify(params, row, "Ready offline", false)
+            "failed" -> notify(params, row, "Recovered media needs retry in Vyde", false)
+          }
+          return@execute
         }
         val current = downloads.lock(row.name).withLockValue {
           val snapshot = requireNotNull(downloads.store.row(id))
@@ -71,6 +73,7 @@ class NativeDownloadService : JobService() {
           PlatformAudioProcessor.extractAudio(publish, output); publish = output
         }
         MediaValidation.check(publish, data.optJSONObject("catalogue")?.optString("format") == "audio", data.optJSONObject("catalogue")?.optString("mimeType"))
+        java.io.FileOutputStream(publish, true).use { it.fd.sync() }
         downloads.lock(row.name).withLockValue {
           if (work.stopped.get() || !downloads.store.owns(id, current.run)) throw TransferStopped()
           downloads.store.update(id, ContentValues().apply { put("status", "publishing"); put("outputSize", publish.length()) })

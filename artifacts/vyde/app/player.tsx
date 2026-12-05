@@ -653,8 +653,6 @@ export default function PlayerScreen() {
       queued = true;
       await startDownloadJob(job, {
         ...transfer, videoId, fileName,
-        recoverSource: !transfer.processing && targetFormat === 'audio' && extension === 'm4a'
-          ? (_status, signal) => resolveAudioFallback(videoId, liveVideo.nativePlaybackCandidates, fileName, signal) : undefined,
         onState: (state, progress, message) => updateDownloadJob(job, progress, state, message),
         onProcessing: () => updateDownloadJob(job, 1, 'processing'),
         onProgress: progress => updateDownloadJob(job, progress, 'downloading'),

@@ -31,6 +31,7 @@ class NativeDownloads private constructor(private val context: Context) {
   @Volatile private var clearing = false
   private val missingSince = ConcurrentHashMap<Int, Long>()
   private val locks = ConcurrentHashMap<String, ReentrantLock>()
+  private val recovering = ConcurrentHashMap.newKeySet<Int>()
   internal fun lock(name: String) = locks.getOrPut(name) { ReentrantLock() }
   private fun scheduler(): JobScheduler {
     val base = context.getSystemService(JobScheduler::class.java)
@@ -130,15 +131,30 @@ class NativeDownloads private constructor(private val context: Context) {
     awaitStopped(row.id)
     lock(name).withLock { cleanup(row); store.remove(row.id) }
   }
+  internal fun recoverPublication(id: Int, active: () -> Boolean = { true }): Boolean {
+    val row = store.row(id) ?: return false
+    if (row.status != "publishing") return false
+    if (!recovering.add(id)) return true
+    try {
+      val claimed = lock(row.name).withLock {
+        val current = store.row(id) ?: return@withLock null
+        if (!active() || current.status != "publishing" || !store.output(current).exists()) return@withLock null
+        store.claimPublication(id)
+      } ?: return false
+      PublicationRecovery.recover(store.output(claimed), claimed.outputSize,
+        { active() && store.owns(id, claimed.run) },
+        { file -> MediaValidation.check(file, claimed.data.optJSONObject("catalogue")?.optString("format") == "audio", claimed.data.optJSONObject("catalogue")?.optString("mimeType")) },
+        { lock(row.name).withLock { if (active() && store.owns(id, claimed.run)) store.complete(id) } },
+        { lock(row.name).withLock { if (active() && store.owns(id, claimed.run)) store.state(id, "failed", "Recovered media is invalid. Tap Retry to download it again.") } })
+      return true
+    } finally { recovering.remove(id) }
+  }
   fun list(): List<Map<String, Any?>> = store.rows().mapNotNull { row ->
+    if (row.status == "publishing" && running[row.id] == null) recoverPublication(row.id)
     lock(row.name).withLock {
       var current = store.row(row.id) ?: return@withLock null
       if (current.status == "cancelled" && running[current.id] == null) { cleanup(current); store.remove(current.id); return@withLock null }
       if (current.status == "completed" && (!store.output(current).isFile || store.output(current).length() != current.outputSize)) store.state(current.id, "failed", "The offline file is missing or changed. Retry to repair it.")
-      if (current.status == "publishing" && running[current.id] == null && store.output(current).isFile && store.output(current).length() == current.outputSize) {
-        MediaValidation.check(store.output(current), current.data.optJSONObject("catalogue")?.optString("format") == "audio", current.data.optJSONObject("catalogue")?.optString("mimeType"))
-        store.complete(current.id)
-      }
       current = requireNotNull(store.row(row.id))
       if (current.status in listOf("queued", "downloading", "retrying", "processing", "waiting-network", "publishing") && running[current.id] == null && scheduler().getPendingJob(schedulerId(current.id)) == null) {
         val now = android.os.SystemClock.elapsedRealtime()
