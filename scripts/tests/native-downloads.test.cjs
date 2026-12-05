@@ -55,3 +55,23 @@ test('a refreshed source that is refused again cannot create an automatic refres
  f.jobs[0].status='needs-source';await f.api.refreshObservers();await settle();assert.equal(lookups,1);
  await task.resume();assert.equal(lookups,2);
 });
+
+for (const outcome of ['resolve','reject']) test(`late refresh ${outcome} cannot overwrite a confirmed Pause`,async t=>{
+ const lookup=deferred(),f=fixture(t),task=await f.start({recoverSource:()=>lookup.promise});
+ f.jobs[0].status='needs-source';await f.api.refreshObservers();await settle();
+ await task.pause();const count=f.states.length;assert.equal(f.states.at(-1)[0],'paused');
+ if(outcome==='resolve')lookup.resolve({...f.options,uri:'https://example.com/late'});else lookup.reject(new Error('late aborted lookup'));
+ await settle();assert.equal(f.states.length,count);assert.equal(f.jobs[0].status,'paused');assert.equal(f.replacements.length,0);
+});
+test('Resume can start a fresh lookup while an aborted older lookup is still settling',async t=>{
+ const old=deferred(),f=fixture(t);let lookups=0;
+ const task=await f.start({recoverSource:()=>++lookups===1?old.promise:Promise.resolve({...f.options,uri:'https://example.com/current'})});
+ f.jobs[0].status='needs-source';await f.api.refreshObservers();await settle();
+ await task.resume();assert.equal(lookups,2);assert.equal(f.replacements.length,1);assert.equal(f.jobs[0].status,'queued');
+ const count=f.states.length;old.reject(new Error('late old failure'));await settle();assert.equal(f.states.length,count);
+});
+for(const action of ['remove','clearAll','detachObservers']) test(`late refresh failure after ${action} cannot publish state`,async t=>{
+ const lookup=deferred(),f=fixture(t);await f.start({recoverSource:()=>lookup.promise});
+ f.jobs[0].status='needs-source';await f.api.refreshObservers();await settle();
+ await f.api[action](base.fileName);const count=f.states.length;lookup.reject(new Error('late after teardown'));await settle();assert.equal(f.states.length,count);
+});

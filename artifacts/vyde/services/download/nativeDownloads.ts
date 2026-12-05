@@ -19,7 +19,7 @@ interface NativeWorker {
 }
 const native = requireOptionalNativeModule<NativeWorker>('VydeMedia');
 export const available = () => typeof native?.enqueueDownload === 'function';
-type Observer = { job: PersistentDownload; options: DownloadStartOptions; cancelled: boolean; refreshing: boolean; sourceAttempts: number; controller?: AbortController; terminal: boolean; epoch: number };
+type Observer = { job: PersistentDownload; options: DownloadStartOptions; cancelled: boolean; sourceAttempts: number; controller?: AbortController; terminal: boolean; epoch: number };
 const starts = new Map<string, { cancelled: boolean; pending: Promise<unknown> }>();
 const removals = new Map<string, Promise<void>>();
 let clearing = false;
@@ -46,8 +46,8 @@ function schedule() {
   timer = setTimeout(() => { timer = undefined; void poll(); }, 1000);
 }
 async function refresh(entry: Observer) {
-  if (entry.refreshing || entry.sourceAttempts >= 1 || !entry.options.recoverSource) return;
-  entry.refreshing = true; entry.sourceAttempts++;
+  if ((entry.controller && !entry.controller.signal.aborted) || entry.sourceAttempts >= 1 || !entry.options.recoverSource) return;
+  entry.sourceAttempts++;
   const epoch = entry.epoch;
   const controller = new AbortController(); entry.controller = controller;
   try {
@@ -56,8 +56,8 @@ async function refresh(entry: Observer) {
     if (!source || source.fileName !== entry.job.fileName || new URL(source.uri).protocol !== 'https:') throw new Error('A fresh source for this output could not be resolved.');
     await native!.replaceDownloadSource(entry.job.id, sourceData(source));
   } catch {
-    if (!entry.cancelled) entry.options.onState?.('needs-source', entry.job.progress, 'Media link refresh failed. Tap Resume to retry.');
-  } finally { entry.refreshing = false; if (entry.controller === controller) entry.controller = undefined; }
+    if (!entry.cancelled && entry.epoch === epoch && observers.get(entry.job.fileName) === entry && entry.controller === controller && !controller.signal.aborted) entry.options.onState?.('needs-source', entry.job.progress, 'Media link refresh failed. Tap Resume to retry.');
+  } finally { if (entry.controller === controller) entry.controller = undefined; }
 }
 function apply(entry: Observer, snapshot: PersistentDownload) {
   if (entry.cancelled || observers.get(snapshot.fileName) !== entry) return;
@@ -99,7 +99,7 @@ function poll(): Promise<void> {
 async function latest() { if (activePoll) await activePoll; await poll(); }
 export function observe(job: PersistentDownload, options: DownloadStartOptions): DownloadTask {
   const old = observers.get(job.fileName); if (old) stopObserver(old);
-  const entry: Observer = { job, options, cancelled: false, refreshing: false, sourceAttempts: 0, terminal: false, epoch: 0 };
+  const entry: Observer = { job, options, cancelled: false, sourceAttempts: 0, terminal: false, epoch: 0 };
   observers.set(job.fileName, entry); apply(entry, job); schedule();
   return {
     videoId: job.videoId, persistentId: job.id,
