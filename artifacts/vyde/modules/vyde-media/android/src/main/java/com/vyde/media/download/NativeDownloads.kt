@@ -1,0 +1,155 @@
+package com.vyde.media.download
+
+import android.app.job.JobInfo
+import android.app.job.JobScheduler
+import android.content.ComponentName
+import android.content.ContentValues
+import android.content.Context
+import android.os.Build
+import org.json.JSONObject
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+
+internal class RunningTransfer {
+  val stopped = AtomicBoolean(false)
+  val done = CountDownLatch(1)
+  val engine = TransferEngine()
+  @Volatile var thread: Thread? = null
+  @Volatile var osStopped = false
+  fun stop() { stopped.set(true); engine.cancel(); thread?.interrupt() }
+}
+
+class NativeDownloads private constructor(private val context: Context) {
+  internal val store = DownloadStore(context)
+  internal val running = ConcurrentHashMap<Int, RunningTransfer>()
+  private val operations = ReentrantLock()
+  @Volatile private var clearing = false
+  private val missingSince = ConcurrentHashMap<Int, Long>()
+  private val locks = ConcurrentHashMap<String, ReentrantLock>()
+  internal fun lock(name: String) = locks.getOrPut(name) { ReentrantLock() }
+  private fun scheduler(): JobScheduler {
+    val base = context.getSystemService(JobScheduler::class.java)
+    return if (Build.VERSION.SDK_INT >= 34) base.forNamespace("vyde-downloads") else base
+  }
+  private fun schedulerId(id: Int) = id + 710000
+  private fun validate(data: JSONObject) {
+    require(data.toString().length <= 131072) { "Download metadata is too large." }
+    require(data.getString("videoId").matches(Regex("[A-Za-z0-9_-]{6,20}"))) { "Invalid video ID." }
+    val name = data.getString("fileName")
+    require(name.matches(Regex("[A-Za-z0-9_.-]{1,180}")) && name != "." && name != "..") { "Invalid download filename." }
+    require(data.getString("uri").toHttpUrlOrNull()?.isHttps == true) { "A secure media URL is required." }
+    val size = data.optDouble("expectedBytes", -1.0)
+    require(size == -1.0 || (size > 0 && size <= 9007199254740991.0 && size % 1 == 0.0)) { "Invalid expected size." }
+    require((if (data.isNull("processing")) "" else data.optString("processing")) in listOf("", "extract-audio")) { "Unsupported media processing." }
+    require(data.optString("processing") != "extract-audio" || name.endsWith(".m4a")) { "AAC extraction requires M4A." }
+  }
+  private fun schedule(row: DownloadRow) {
+    val builder = JobInfo.Builder(schedulerId(row.id), ComponentName(context, NativeDownloadService::class.java))
+      .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true)
+      .setBackoffCriteria(10000, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+    if (Build.VERSION.SDK_INT >= 34) builder.setUserInitiated(true)
+    if (Build.VERSION.SDK_INT >= 26) builder.setRequiresStorageNotLow(true)
+    if (Build.VERSION.SDK_INT >= 28 && row.data.optLong("expectedBytes", -1) > 0) builder.setEstimatedNetworkBytes(row.data.getLong("expectedBytes"), 0)
+    val result = try { scheduler().schedule(builder.build()) } catch (_: Exception) { JobScheduler.RESULT_FAILURE }
+    if (result != JobScheduler.RESULT_SUCCESS) store.state(row.id, "paused", "Android could not start this transfer. Open Vyde and tap Resume.")
+  }
+  fun enqueue(data: Map<String, Any?>, epoch: Long): Map<String, Any?> {
+    val json = JSONObject(data); validate(json); val name = json.getString("fileName")
+    return operations.withLock {
+    check(!clearing && store.epoch() == epoch) { "Local download data changed. Retry the download." }
+    lock(name).withLock {
+      val old = store.byName(name)
+      if (old != null) {
+        check(old.status in listOf("completed", "failed", "cancelled")) { "This file already has a persistent download." }
+        check(running[old.id] == null) { "The previous transfer is still stopping." }
+        check(old.status != "completed" || !store.output(old).isFile) { "This format is already saved." }
+        cleanup(old); store.remove(old.id)
+      }
+      val row = store.insert(name, json); schedule(row); store.snapshot(requireNotNull(store.row(row.id)))
+    }
+    }
+  }
+  fun epoch(): Long = store.epoch()
+  fun clearAll() {
+    var acquired = false
+    try {
+      val rows = operations.withLock {
+        check(!clearing) { "Downloads are already being cleared." }
+        clearing = true; acquired = true; store.advanceEpoch()
+        store.rows().also { items -> items.forEach { row -> lock(row.name).withLock { store.state(row.id, "cancelled"); running[row.id]?.stop(); scheduler().cancel(schedulerId(row.id)) } } }
+      }
+      rows.forEach { row -> awaitStopped(row.id); lock(row.name).withLock { cleanup(row); store.remove(row.id) } }
+    } finally { if (acquired) operations.withLock { clearing = false } }
+  }
+  private fun cleanup(row: DownloadRow) {
+    for (file in listOf(store.part(row), store.processed(row), store.output(row))) check(!file.exists() || file.delete()) { "A download file could not be removed." }
+  }
+  internal fun requestPause(id: Int) {
+    val row = store.row(id) ?: return
+    lock(row.name).withLock {
+      if (store.row(id)?.status !in listOf("completed", "cancelled")) store.state(id, "paused")
+      running[id]?.stop(); scheduler().cancel(schedulerId(id))
+    }
+  }
+  fun pause(id: Int) { requestPause(id); awaitStopped(id) }
+  private fun awaitStopped(id: Int) { check(running[id]?.done?.await(30, TimeUnit.SECONDS) != false) { "Download is still stopping. Retry shortly." } }
+  fun resume(id: Int) {
+    val row = requireNotNull(store.row(id)) { "Download no longer exists." }
+    awaitStopped(id)
+    lock(row.name).withLock {
+      val current = requireNotNull(store.row(id))
+      check(current.status in listOf("paused", "failed", "needs-source")) { "This download cannot be resumed." }
+      store.state(id, if (current.status in listOf("failed", "needs-source")) "needs-source" else "queued")
+      if (current.status == "paused") schedule(requireNotNull(store.row(id)))
+    }
+  }
+  fun replaceSource(id: Int, source: Map<String, Any?>) {
+    val old = requireNotNull(store.row(id)); awaitStopped(id)
+    lock(old.name).withLock {
+      val current = requireNotNull(store.row(id))
+      check(current.status in listOf("needs-source", "failed")) { "The transfer no longer needs a replacement source." }
+      val data = JSONObject(current.data.toString())
+      for (key in listOf("uri", "headers", "expectedBytes", "expectedMimeType", "processing", "expiresAt")) {
+        data.remove(key); if (source[key] != null) data.put(key, JSONObject.wrap(source[key]))
+      }
+      validate(data)
+      // ETags are scoped to a resource. A new signed URL is conservatively restarted.
+      cleanup(current)
+      store.update(id, ContentValues().apply { put("data", data.toString()); put("bytes", 0); put("total", -1); putNull("etag"); putNull("modified"); put("failures", 0); put("nextRetry", 0); putNull("run"); put("status", "queued"); putNull("error"); put("outputSize", 0) })
+      schedule(requireNotNull(store.row(id)))
+    }
+  }
+  fun remove(name: String) {
+    val row = store.byName(name) ?: return
+    lock(name).withLock { store.state(row.id, "cancelled"); running[row.id]?.stop(); scheduler().cancel(schedulerId(row.id)) }
+    awaitStopped(row.id)
+    lock(name).withLock { cleanup(row); store.remove(row.id) }
+  }
+  fun list(): List<Map<String, Any?>> = store.rows().mapNotNull { row ->
+    lock(row.name).withLock {
+      var current = store.row(row.id) ?: return@withLock null
+      if (current.status == "cancelled" && running[current.id] == null) { cleanup(current); store.remove(current.id); return@withLock null }
+      if (current.status == "completed" && (!store.output(current).isFile || store.output(current).length() != current.outputSize)) store.state(current.id, "failed", "The offline file is missing or changed. Retry to repair it.")
+      if (current.status == "publishing" && running[current.id] == null && store.output(current).isFile && store.output(current).length() == current.outputSize) {
+        MediaValidation.check(store.output(current), current.data.optJSONObject("catalogue")?.optString("format") == "audio", current.data.optJSONObject("catalogue")?.optString("mimeType"))
+        store.complete(current.id)
+      }
+      current = requireNotNull(store.row(row.id))
+      if (current.status in listOf("queued", "downloading", "retrying", "processing", "waiting-network", "publishing") && running[current.id] == null && scheduler().getPendingJob(schedulerId(current.id)) == null) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val since = missingSince.putIfAbsent(current.id, now) ?: now
+        if (now - since >= 5000) store.state(current.id, "paused", "Transfer interrupted. Tap Resume to continue.")
+      } else { missingSince.remove(current.id) }
+      store.snapshot(requireNotNull(store.row(row.id)))
+    }
+  }
+  companion object {
+    @Volatile private var instance: NativeDownloads? = null
+    fun get(context: Context): NativeDownloads = instance ?: synchronized(this) { instance ?: NativeDownloads(context.applicationContext).also { instance = it } }
+  }
+}

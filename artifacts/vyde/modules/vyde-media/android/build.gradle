@@ -14,6 +14,12 @@ android {
   }
 }
 
+dependencies {
+  implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
+}
+
 // The GPL evaluation engine is compiled only in the separate diagnostic APK.
 if (System.getenv('VYDE_ENGINE_DIAGNOSTIC') == '1') {
   repositories { maven { url 'https://jitpack.io' } }
@@ -21,7 +27,8 @@ if (System.getenv('VYDE_ENGINE_DIAGNOSTIC') == '1') {
     sourceSets.main.java.srcDir '../src/diagnostic/java'
     sourceSets.test.java.srcDir '../src/diagnosticTest/java'
     sourceSets.main.assets.srcDir '../src/diagnostic/assets'
-    sourceSets.main.manifest.srcFile '../src/diagnostic/AndroidManifest.xml'
+    sourceSets.debug.manifest.srcFile '../src/diagnostic/AndroidManifest.xml'
+    sourceSets.release.manifest.srcFile '../src/diagnostic/AndroidManifest.xml'
     compileOptions {
       coreLibraryDesugaringEnabled true
       sourceCompatibility JavaVersion.VERSION_17

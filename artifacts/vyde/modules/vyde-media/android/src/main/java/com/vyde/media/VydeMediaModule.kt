@@ -26,15 +26,26 @@ class VydeMediaModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("VydeMedia")
+    AsyncFunction("enqueueDownload") Coroutine { data: Map<String, Any?>, epoch: Double -> withContext(Dispatchers.IO) { downloads().enqueue(data, epoch.toLong()) } }
+    AsyncFunction("getDownloadEpoch") Coroutine { withContext(Dispatchers.IO) { downloads().epoch().toDouble() } }
+    AsyncFunction("clearDownloadJobs") Coroutine { withContext(Dispatchers.IO) { downloads().clearAll() } }
+    AsyncFunction("listDownloadJobs") Coroutine { withContext(Dispatchers.IO) { downloads().list() } }
+    AsyncFunction("pauseDownloadJob") Coroutine { id: Int -> withContext(Dispatchers.IO) { downloads().pause(id) } }
+    AsyncFunction("resumeDownloadJob") Coroutine { id: Int -> withContext(Dispatchers.IO) { downloads().resume(id) } }
+    AsyncFunction("replaceDownloadSource") Coroutine { id: Int, data: Map<String, Any?> -> withContext(Dispatchers.IO) { downloads().replaceSource(id, data) } }
+    AsyncFunction("removeDownloadJob") Coroutine { name: String -> withContext(Dispatchers.IO) { downloads().remove(name) } }
+
     AsyncFunction("resolveDiagnostic") Coroutine { videoId: String -> diagnosticBackend().resolve(videoId) }
     AsyncFunction("playDiagnostic") { planId: String, option: Int, subtitle: Int -> diagnosticBackend().play(planId, option, subtitle) }
     AsyncFunction("cancelDiagnostic") { diagnostic?.cancel() }
     OnDestroy { diagnostic?.close() }
 
     AsyncFunction("extractAudio") Coroutine { inputUri: String, outputUri: String ->
-      withContext(Dispatchers.IO) { extractAudio(privateFile(inputUri), privateFile(outputUri)) }
+      withContext(Dispatchers.IO) { PlatformAudioProcessor.extractAudio(privateFile(inputUri), privateFile(outputUri)) }
     }
   }
+
+  private fun downloads() = com.vyde.media.download.NativeDownloads.get(requireNotNull(appContext.reactContext).applicationContext)
 
   private fun privateFile(value: String): File {
     val uri = Uri.parse(value)
@@ -46,60 +57,4 @@ class VydeMediaModule : Module() {
     return file
   }
 
-  private fun extractAudio(input: File, output: File): Map<String, Any> {
-    require(input != output && input.isFile && !output.exists()) { "Invalid audio processing files." }
-    val extractor = MediaExtractor()
-    var muxer: MediaMuxer? = null
-    try {
-      extractor.setDataSource(input.path)
-      val index = (0 until extractor.trackCount).firstOrNull {
-        extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == "audio/mp4a-latm"
-      } ?: error("The downloaded video has no compatible AAC audio track.")
-      val format = extractor.getTrackFormat(index)
-      extractor.selectTrack(index)
-      val writer = MediaMuxer(output.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-      muxer = writer
-      val outputTrack = writer.addTrack(format)
-      writer.start()
-      val requested = if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 1024 * 1024
-      require(requested <= 8 * 1024 * 1024) { "Audio sample buffer exceeds the processing limit." }
-      val buffer = ByteBuffer.allocateDirect(maxOf(requested, 1024 * 1024))
-      val info = MediaCodec.BufferInfo()
-      var samples = 0L
-      var firstTimestamp = -1L
-      var lastTimestamp = -1L
-      while (true) {
-        buffer.clear()
-        val size = extractor.readSampleData(buffer, 0)
-        if (size < 0) break
-        require(size <= buffer.capacity()) { "Audio sample exceeds its buffer." }
-        val timestamp = extractor.sampleTime
-        require(timestamp >= 0 && (lastTimestamp < 0 || timestamp >= lastTimestamp)) { "Invalid audio timestamps." }
-        if (firstTimestamp < 0) firstTimestamp = timestamp
-        // Extractor's encrypted/partial flags are not MediaCodec buffer flags.
-        require((extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED) == 0) { "Encrypted audio is unsupported." }
-        info.set(0, size, timestamp - firstTimestamp, 0)
-        writer.writeSampleData(outputTrack, buffer, info)
-        lastTimestamp = timestamp
-        samples++
-        if (!extractor.advance()) break
-      }
-      require(samples > 0 && lastTimestamp > firstTimestamp) { "Downloaded audio is empty or incomplete." }
-      writer.stop()
-      writer.release()
-      muxer = null
-      val check = MediaExtractor()
-      try {
-        check.setDataSource(output.path)
-        require(check.trackCount == 1 && check.getTrackFormat(0).getString(MediaFormat.KEY_MIME) == "audio/mp4a-latm") { "Processed audio failed track validation." }
-      } finally { check.release() }
-      require(output.length() > 0) { "Processed audio is empty." }
-      return mapOf("sizeBytes" to output.length(), "mimeType" to "audio/mp4")
-    } catch (error: Exception) {
-      output.delete()
-      throw error
-    } finally {
-      try { muxer?.let { runCatching { it.release() } } } finally { extractor.release() }
-    }
-  }
 }

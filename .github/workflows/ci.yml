@@ -201,6 +201,32 @@ jobs:
           esac
           ./gradlew ":vyde-media:${media_compile_task}" --no-daemon
 
+      - name: Test Native Download Recovery
+        if: matrix.variant == 'debug'
+        working-directory: artifacts/vyde/android
+        run: ./gradlew :vyde-media:testDebugUnitTest --no-daemon
+
+      - name: Verify Native Download Test Results
+        if: matrix.variant == 'debug'
+        run: |
+          python3 - <<'PYTEST'
+          import pathlib, xml.etree.ElementTree as ET
+          reports = list(pathlib.Path('artifacts/vyde/modules/vyde-media/android/build/test-results/testDebugUnitTest').glob('TEST-*.xml'))
+          suites = [ET.parse(path).getroot() for path in reports]
+          transfer = [suite for suite in suites if suite.get('name') == 'com.vyde.media.download.TransferEngineTest']
+          assert transfer and sum(int(s.get('tests', 0)) for s in transfer) >= 12, 'Missing native download cases'
+          assert all(int(s.get('failures', 0)) == 0 and int(s.get('errors', 0)) == 0 and int(s.get('skipped', 0)) == 0 for s in transfer), 'Native download cases failed or skipped'
+          PYTEST
+
+      - name: Upload Native Download Test Reports
+        if: always() && matrix.variant == 'debug'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vyde-native-download-tests
+          path: artifacts/vyde/modules/vyde-media/android/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Build Debug APK
         if: matrix.variant == 'debug'
         working-directory: artifacts/vyde/android
