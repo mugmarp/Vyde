@@ -22,7 +22,10 @@
       "nativeSizeBytes": 10485760,
       "reportedStorageMB": 0,
       "strictInspectionExists": true,
-      "legacyFileExists": false
+      "legacyFileExists": false,
+      "fixtureUsesSeparateRoots": true,
+      "androidRuntimeObservation": false,
+      "correction": "Pinned Expo Android documentDirectory and native worker share context.filesDir. The fixture does not establish omitted native storage bytes on Android. Logical helper naming and swallowed storage errors remain valid findings."
     },
     "audioFallbackRecovery": {
       "freshLookups": 0,

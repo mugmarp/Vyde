@@ -118,25 +118,15 @@ export async function inspectDownload(fileName: string): Promise<{ exists: boole
  * Checks whether a downloaded file actually exists on disk.
  */
 export async function fileExists(fileName: string): Promise<boolean> {
-  try {
-    const info = await FileSystem.getInfoAsync(localUri(fileName));
-    return info.exists && !info.isDirectory;
-  } catch {
-    return false;
-  }
+  return (await inspectDownload(fileName)).exists;
 }
 
 /**
  * Returns file size in bytes, or null if not found.
  */
 export async function fileSize(fileName: string): Promise<number | null> {
-  try {
-    const info = await FileSystem.getInfoAsync(localUri(fileName));
-    if (info.exists && 'size' in info) return info.size ?? null;
-    return null;
-  } catch {
-    return null;
-  }
+  const info = await inspectDownload(fileName);
+  return info.exists ? info.size ?? null : null;
 }
 
 // ─── Core API ─────────────────────────────────────────────────────────────────
@@ -428,25 +418,22 @@ export async function deleteDownload(fileName: string): Promise<void> {
  * Returns a list of all files in the downloads directory with their sizes.
  */
 export async function listDownloads(includePartial = false): Promise<{ name: string; uri: string; size: number }[]> {
-  try {
-    await ensureDir();
-    const files = await FileSystem.readDirectoryAsync(DOWNLOADS_DIR);
-    const results: { name: string; uri: string; size: number }[] = [];
-    for (const name of files) {
-      if (!includePartial && name.endsWith('.part')) continue;
-      const info = await FileSystem.getInfoAsync(`${DOWNLOADS_DIR}${name}`);
-      if (info.exists && !info.isDirectory) {
-        results.push({
-          name,
-          uri: `${DOWNLOADS_DIR}${name}`,
-          size: 'size' in info ? (info.size ?? 0) : 0,
-        });
-      }
+  await ensureDir();
+  const files = await FileSystem.readDirectoryAsync(DOWNLOADS_DIR);
+  const results: { name: string; uri: string; size: number }[] = [];
+  for (const name of files) {
+    if (!includePartial && name.endsWith('.part')) continue;
+    const info = await FileSystem.getInfoAsync(`${DOWNLOADS_DIR}${name}`);
+    if (info.exists && !info.isDirectory) {
+      if (!('size' in info) || !Number.isSafeInteger(info.size) || info.size < 0) throw new Error('Download file size could not be read.');
+      results.push({
+        name,
+        uri: `${DOWNLOADS_DIR}${name}`,
+        size: info.size,
+      });
     }
-    return results;
-  } catch {
-    return [];
   }
+  return results;
 }
 
 /**

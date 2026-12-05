@@ -24,9 +24,9 @@ internal class DownloadStore(context: Context) : SQLiteOpenHelper(context, "vyde
   override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { error("Unsupported job database migration") }
   @Synchronized fun epoch(): Long = readableDatabase.rawQuery("SELECT epoch FROM control", null).use { it.moveToFirst(); it.getLong(0) }
   @Synchronized fun advanceEpoch() { writableDatabase.execSQL("UPDATE control SET epoch=epoch+1") }
-  @Synchronized fun rows(): List<DownloadRow> {
+  @Synchronized private fun query(selection: String? = null, args: Array<String>? = null): List<DownloadRow> {
     val result = mutableListOf<DownloadRow>()
-    readableDatabase.rawQuery("SELECT * FROM jobs ORDER BY id", null).use { c ->
+    readableDatabase.query("jobs", null, selection, args, null, null, "id").use { c ->
       while (c.moveToNext()) {
         fun text(key: String) = c.getString(c.getColumnIndexOrThrow(key))
         fun number(key: String) = c.getLong(c.getColumnIndexOrThrow(key))
@@ -37,8 +37,9 @@ internal class DownloadStore(context: Context) : SQLiteOpenHelper(context, "vyde
     }
     return result
   }
-  fun row(id: Int) = rows().find { it.id == id }
-  fun byName(name: String) = rows().find { it.name == name }
+  fun rows() = query()
+  fun row(id: Int) = query("id=?", arrayOf(id.toString())).firstOrNull()
+  fun byName(name: String) = query("name=?", arrayOf(name)).firstOrNull()
   @Synchronized fun insert(name: String, data: JSONObject): DownloadRow {
     val values = ContentValues().apply { put("name", name); put("data", data.toString()); put("status", "queued") }
     val id = writableDatabase.insertOrThrow("jobs", null, values)
@@ -56,7 +57,10 @@ internal class DownloadStore(context: Context) : SQLiteOpenHelper(context, "vyde
     update(id, ContentValues().apply { put("run", UUID.randomUUID().toString()) })
     return requireNotNull(row(id))
   }
-  @Synchronized fun owns(id: Int, run: String?) = row(id)?.let { it.run == run && it.status in listOf("downloading", "processing", "publishing") } == true
+  @Synchronized fun owns(id: Int, run: String?): Boolean {
+    if (run == null) return false
+    return readableDatabase.rawQuery("SELECT 1 FROM jobs WHERE id=? AND run=? AND status IN ('downloading','processing','publishing')", arrayOf(id.toString(), run)).use { it.moveToFirst() }
+  }
   @Synchronized fun checkpoint(id: Int, run: String?, state: TransferCheckpoint) {
     if (!owns(id, run)) throw TransferStopped()
     update(id, ContentValues().apply { put("bytes", state.bytes); put("total", state.total); put("etag", state.etag); put("modified", state.modified) })

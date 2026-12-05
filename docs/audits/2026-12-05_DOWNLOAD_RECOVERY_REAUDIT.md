@@ -4,7 +4,7 @@ Audited source: `1b368024b7f8ae5fb0b1569cfa459dbd51e02b88`. Scope: ordinary Andr
 
 ## Verdict
 
-The native transfer foundation compiles and its HTTP tests pass, but the full download lifecycle is not release-ready. Six actionable defects remain. Three were reproduced by executing production TypeScript with controlled native/network boundaries; three are source-confirmed paths needing targeted integration coverage. No fixes to these findings are included in this audit commit.
+The native transfer foundation compiles and its HTTP tests pass, but the full download lifecycle is not release-ready. Five original defects remain supported, and the storage finding requires the correction below. Three controlled observations were reproduced by executing production TypeScript with controlled native/network boundaries; three are source-confirmed paths needing targeted integration coverage. No fixes to these findings are included in this audit commit.
 
 ## 1. P1 — Invalid publication recovery can block the entire download catalogue
 
@@ -38,13 +38,13 @@ This complexity is source-confirmed; no large-library latency or ANR measurement
 
 Fix: indexed `WHERE id=?`/`WHERE name=?` lookups, one catalogue snapshot per poll, cheap ownership predicates and bounded reconciliation. Benchmark a realistically large completed history with an active transfer before claiming scaling performance.
 
-## 5. P2 — Storage usage ignores the new native directory
+## 5. Corrected storage finding — helper consistency and false-zero errors
 
-`downloadManager.ts:430–458` enumerates only the old Expo downloads directory. Native files live in Android `filesDir/vyde-downloads`, and their physical names include the job ID. Library calls this old `totalStorageMB()` at `library.tsx:117` and line 304.
+**Correction during implementation, 5 December:** the 10 MB → 0 MB fixture used different native and Expo roots. Inspection of the pinned Expo 19.0.24 Android source shows `legacy/FileSystemLegacyModule.kt` resolves `documentDirectory` through `appContext.persistentFilesDirectory`; `legacy/AppDirectoriesModule.kt` supplies `context.filesDir`. Therefore the ordinary Android build shares the worker's `filesDir/vyde-downloads` directory. The original fixture did not establish omitted native bytes on Android, and that runtime conclusion is withdrawn.
 
-Controlled production-module reproduction with a valid **10,485,760-byte** native completion reported **0 MB**. Strict native inspection correctly returned the file and its 10 MB size. The old public `fileExists()` also returned false for the same native file; no current production callers were found for that helper, so that part is a latent API inconsistency rather than a separate observed UI bug.
+The supported problems are narrower: logical `fileExists()`/`fileSize()` look at the old logical filename rather than the native job's physical output, and directory/stat failures in `listDownloads()` are swallowed into an empty array and false zero usage. Library also initialized the number to zero and had no storage-read error presentation.
 
-Fix: account for native final/partial/processing files plus legacy files without double counting. Reconcile all public inspection/listing helpers with the native store. Retain I/O errors distinctly from zero usage.
+Fix: use strict catalogue inspection for logical helpers, propagate storage I/O errors and distinguish loading/unavailable from zero. Count completed native files, legacy files and partial/processing files once in the actual shared root. Test this root relationship explicitly. No extra native inventory API is needed for the pinned Android layout.
 
 ## 6. P2 — Export failures have no recovery UI
 

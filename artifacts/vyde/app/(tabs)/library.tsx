@@ -110,13 +110,28 @@ export default function LibraryScreen() {
   } = useAppContext();
   const [tab, setTab] = useState<LibraryTab>('saved');
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
-  const [storageUsedMB, setStorageUsedMB] = useState<number>(0);
+  const [storageUsedMB, setStorageUsedMB] = useState<number | null>(null);
+  const [storageReadFailed, setStorageReadFailed] = useState(false);
+  const storageRevision = downloads.map(item => `${storedDownloadFileName(item)}:${item.status}:${item.fileSize ?? ''}`).join('|');
+  const activeTransfers = downloads.some(item => ['queued', 'downloading', 'retrying', 'waiting-network', 'processing'].includes(item.status));
 
   useEffect(() => {
-    if (tab === 'offline') {
-      void DownloadManager.totalStorageMB().then(setStorageUsedMB);
+    if (tab !== 'offline') return;
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function refreshStorage() {
+      try {
+        const size = await DownloadManager.totalStorageMB();
+        if (!disposed) { setStorageUsedMB(size); setStorageReadFailed(false); }
+      } catch {
+        if (!disposed) { setStorageUsedMB(null); setStorageReadFailed(true); }
+      } finally {
+        if (!disposed && activeTransfers) timer = setTimeout(() => { void refreshStorage(); }, 5000);
+      }
     }
-  }, [tab, downloads]);
+    void refreshStorage();
+    return () => { disposed = true; if (timer) clearTimeout(timer); };
+  }, [tab, storageRevision, activeTransfers]);
   const [createOpen, setCreateOpen] = useState(false);
   const [playlistName, setPlaylistName] = useState('');
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
@@ -281,11 +296,9 @@ export default function LibraryScreen() {
                     <Ionicons name="hardware-chip-outline" size={18} color={C.accent} />
                     <Text style={s.storageTitle}>Local Offline Storage</Text>
                   </View>
-                  <Text style={s.storageValue}>{storageUsedMB.toFixed(1)} MB</Text>
+                  <Text style={s.storageValue}>{storageReadFailed ? 'Unavailable' : storageUsedMB === null ? '…' : `${storageUsedMB.toFixed(1)} MB`}</Text>
                 </View>
-                <View style={s.storageTrack}>
-                  <View style={[s.storageBar, { width: `${Math.min(100, Math.max(8, storageUsedMB * 2))}%` as any }]} />
-                </View>
+                {storageReadFailed && <Text style={s.storageSubtext}>Storage usage could not be read.</Text>}
                 <View style={s.storageFooter}>
                   <Text style={s.storageSubtext}>
                     {downloads.filter(d => d.status === 'completed').length} files ready offline
@@ -300,8 +313,7 @@ export default function LibraryScreen() {
                             text: 'Delete all',
                             style: 'destructive',
                             onPress: async () => {
-                              await clearDownloads();
-                              setStorageUsedMB(await DownloadManager.totalStorageMB());
+                              if (!await clearDownloads()) Alert.alert('Clear failed', 'Some offline media could not be removed. Please retry.');
                             },
                           },
                           { text: 'Cancel', style: 'cancel' },

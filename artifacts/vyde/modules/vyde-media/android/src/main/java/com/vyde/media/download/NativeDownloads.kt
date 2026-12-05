@@ -154,14 +154,19 @@ class NativeDownloads private constructor(private val context: Context) {
     lock(row.name).withLock {
       var current = store.row(row.id) ?: return@withLock null
       if (current.status == "cancelled" && running[current.id] == null) { cleanup(current); store.remove(current.id); return@withLock null }
-      if (current.status == "completed" && (!store.output(current).isFile || store.output(current).length() != current.outputSize)) store.state(current.id, "failed", "The offline file is missing or changed. Retry to repair it.")
-      current = requireNotNull(store.row(row.id))
+      if (current.status == "completed" && (!store.output(current).isFile || store.output(current).length() != current.outputSize)) {
+        val message = "The offline file is missing or changed. Retry to repair it."
+        store.state(current.id, "failed", message); current = current.copy(status = "failed", error = message)
+      }
       if (current.status in listOf("queued", "downloading", "retrying", "processing", "waiting-network", "publishing") && running[current.id] == null && scheduler().getPendingJob(schedulerId(current.id)) == null) {
         val now = android.os.SystemClock.elapsedRealtime()
         val since = missingSince.putIfAbsent(current.id, now) ?: now
-        if (now - since >= 5000) store.state(current.id, "paused", "Transfer interrupted. Tap Resume to continue.")
+        if (now - since >= 5000) {
+          val message = "Transfer interrupted. Tap Resume to continue."
+          store.state(current.id, "paused", message); current = current.copy(status = "paused", error = message)
+        }
       } else { missingSince.remove(current.id) }
-      store.snapshot(requireNotNull(store.row(row.id)))
+      store.snapshot(current)
     }
   }
   companion object {
