@@ -106,7 +106,7 @@ export default function LibraryScreen() {
   const {
     playlists, likedVideoIds, savedVideoIds, history, downloads, videoCatalog, isHydrated, storageError,
     createPlaylist, addVideoToPlaylist, removeVideoFromPlaylist, deletePlaylist,
-    removeDownload, clearDownloads, toggleLike, toggleSave,
+    removeDownload, clearDownloads, pauseDownload, resumeDownload, toggleLike, toggleSave,
   } = useAppContext();
   const [tab, setTab] = useState<LibraryTab>('saved');
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
@@ -316,7 +316,7 @@ export default function LibraryScreen() {
               </View>
             {downloads.map(item => {
               const isComplete = item.status === 'completed';
-              const isDownloading = item.status === 'downloading' || item.status === 'queued' || item.status === 'processing';
+              const isDownloading = ['downloading', 'queued', 'processing', 'retrying', 'waiting-network', 'needs-source'].includes(item.status);
               const isFailed = item.status === 'failed';
               return (
                 <View key={storedDownloadFileName(item)} style={s.videoRow}>
@@ -359,7 +359,12 @@ export default function LibraryScreen() {
                           <View style={[s.progressBarFill, { width: `${Math.round(item.progress * 100)}%` as any }]} />
                         </View>
                       )}
-                      {item.status === 'processing' && <Text style={s.videoMeta}>Processing audio…</Text>}
+                      {item.status === 'processing' && <Text style={s.videoMeta}>Preparing offline file…</Text>}
+                      {item.status === 'paused' && <Text style={s.videoMeta}>Paused</Text>}
+                      {item.status === 'retrying' && <Text style={s.videoMeta}>Waiting to retry…</Text>}
+                      {item.status === 'waiting-network' && <Text style={s.videoMeta}>Waiting for network…</Text>}
+                      {item.status === 'needs-source' && <Text style={s.videoMeta}>Media link needs refresh</Text>}
+                      {!!item.error && !isComplete && <Text style={s.videoMeta}>{item.error}</Text>}
                       {isFailed && (
                         <Text style={[s.videoMeta, { color: '#E84A27' }]}>Download failed</Text>
                       )}
@@ -369,6 +374,17 @@ export default function LibraryScreen() {
                     </View>
                   </TouchableOpacity>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    {isDownloading && item.status !== 'processing' && item.status !== 'needs-source' && (
+                      <TouchableOpacity style={s.removeButton} accessibilityLabel="Pause download" onPress={() => { void pauseDownload(storedDownloadFileName(item)).catch(() => Alert.alert('Pause failed', 'The download could not be paused. Retry shortly.')); }}>
+                        <Ionicons name="pause-outline" size={20} color={C.muted} />
+                      </TouchableOpacity>
+                    )}
+                    {(item.status === 'paused' || item.status === 'needs-source' || isFailed) && (
+                      <TouchableOpacity style={s.removeButton} accessibilityLabel={isFailed ? 'Retry download' : 'Resume download'} onPress={() => {
+                        if (isFailed && !item.persistentJobId) { router.push({ pathname: '/player', params: { id: item.videoId } }); return; }
+                        void resumeDownload(storedDownloadFileName(item)).catch(() => Alert.alert('Resume failed', 'Open the video and retry its selected download format.'));
+                      }}><Ionicons name="refresh-outline" size={20} color={C.accent} /></TouchableOpacity>
+                    )}
                     {isComplete && item.uri && (
                       <TouchableOpacity
                         style={s.removeButton}

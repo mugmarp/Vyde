@@ -98,3 +98,17 @@ for (const fields of [{}, { status: 'completed', progress: 1 }, { status: 'downl
     assert.equal(f.deleted.length, 0);
   });
 }
+
+test('native job recovery restores active status and authoritative metadata after restart',async()=>{
+ const job={id:7,videoId:'abcdefghijk',fileName:'abcdefghijk.mp4',title:'Recovered',channel:'',thumbnail:'',format:'mp4',status:'paused',progress:0.4,bytes:8,total:20,downloadedAt:1};
+ let callbacks;
+ const f=providerFixture({persistentJobs:[job],observeOperation:(row,options)=>{callbacks=options;return {videoId:row.videoId,persistentId:row.id,pause:async()=>{},resume:async()=>{}};}});
+ await f.render();let c=await f.render();assert.equal(c.downloads[0].status,'paused');assert.equal(c.downloads[0].persistentJobId,7);
+ callbacks.onComplete('file:///private/job-7.mp4',{sizeBytes:20});c=await f.render();assert.equal(c.downloads[0].status,'completed');assert.equal(c.downloads[0].uri,'file:///private/job-7.mp4');
+});
+test('late resume cannot resurrect a job removed during recovery',async()=>{
+ const {deferred}=require('./helpers/load-typescript.cjs');const gate=deferred();
+ const job={id:7,videoId:'abcdefghijk',fileName:'abcdefghijk.mp4',title:'Recovered',channel:'',thumbnail:'',format:'mp4',status:'failed',progress:0,downloadedAt:1};
+ const f=providerFixture({persistentJobs:[job],resumeOperation:()=>gate.promise});await f.render();let c=await f.render();
+ const resume=c.resumeDownload(job.fileName);await c.removeDownload(job.videoId,job.fileName);gate.resolve({...job,status:'queued'});await resume;c=await f.render();assert.equal(c.downloads.length,0);
+});

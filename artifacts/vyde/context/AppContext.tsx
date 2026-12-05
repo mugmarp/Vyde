@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as DownloadManager from '@/services/download/downloadManager';
+import { recoverStoredSource } from '@/services/download/recoverSource';
 import { storedDownloadFileName } from '@/domain/download';
 import * as Db from '@/services/db';
 import * as GoogleAuth from '@/services/auth';
@@ -40,7 +41,9 @@ export interface OfflineDownloadItem {
   fileName?: string;
   mimeType?: string;
   format: 'mp4' | 'audio';
-  status: 'queued' | 'downloading' | 'processing' | 'completed' | 'failed';
+  status: DownloadManager.DownloadTransferState | 'completed';
+  persistentJobId?: number;
+  error?: string;
   progress: number;
   downloadedAt: number;
 }
@@ -71,7 +74,9 @@ interface AppContextType {
   getDownloadEpoch: () => number;
   beginDownload: (item: Omit<OfflineDownloadItem, 'downloadedAt'>, epoch: number, signal?: AbortSignal) => Promise<DownloadLease>;
   startDownloadJob: (lease: DownloadLease, options: DownloadManager.DownloadStartOptions) => Promise<DownloadManager.DownloadTask>;
-  updateDownloadJob: (lease: DownloadLease, progress: number, status: Exclude<OfflineDownloadItem['status'], 'completed'>) => boolean;
+  updateDownloadJob: (lease: DownloadLease, progress: number, status: Exclude<OfflineDownloadItem['status'], 'completed'>, message?: string) => boolean;
+  pauseDownload: (fileName: string) => Promise<void>;
+  resumeDownload: (fileName: string) => Promise<void>;
   completeDownloadJob: (lease: DownloadLease, uri: string, sizeBytes?: number) => boolean;
   removeDownload: (videoId: string, fileName?: string) => Promise<boolean>;
   updateDownloadProgress: (videoId: string, progress: number, status?: OfflineDownloadItem['status'], fileName?: string) => void;
@@ -185,6 +190,8 @@ function readDownloads(value: string | null): OfflineDownloadItem[] {
       format: dl.format === 'audio' ? 'audio' : 'mp4',
       status,
       progress,
+      persistentJobId: typeof dl.persistentJobId === 'number' ? dl.persistentJobId : undefined,
+      error: typeof dl.error === 'string' ? dl.error : undefined,
       downloadedAt: typeof dl.downloadedAt === 'number' ? dl.downloadedAt : Date.now(),
     }];
   });
@@ -248,6 +255,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     async function hydrate() {
+      const initialEpoch = downloadEpoch.current;
+      let loadedDownloads: OfflineDownloadItem[] = [];
       try {
         const db = await Db.getDatabase();
         if (!db && Platform.OS !== 'web') {
@@ -274,7 +283,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             AsyncStorage.getItem(STORAGE_KEYS.downloads),
             AsyncStorage.getItem(STORAGE_KEYS.catalog),
           ]);
-          setDownloads(readDownloads(storedDownloads));
+          loadedDownloads = readDownloads(storedDownloads);
           setVideoCatalog(readCatalog(storedCatalog));
         } else {
           // Fallback AsyncStorage path (Web preview)
@@ -285,10 +294,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setLikedVideoIds(readStringIds(storedLiked));
           setSavedVideoIds(readStringIds(storedSaved));
           setHistory(readHistory(storedHistory));
-          setDownloads(readDownloads(storedDownloads));
+          loadedDownloads = readDownloads(storedDownloads);
           setVideoCatalog(readCatalog(storedCatalog));
         }
 
+        const jobs = await DownloadManager.getPersistentDownloads();
+        if (initialEpoch === downloadEpoch.current && !resettingDownloads.current) {
+          const records = new Map(loadedDownloads.map(item => [storedDownloadFileName(item), item]));
+          for (const job of jobs) records.set(job.fileName, persistentRecord(job));
+          setDownloads([...records.values()]);
+          for (const job of jobs) if (!['completed', 'failed', 'cancelled'].includes(job.status)) attachPersistent(job);
+        }
         // Hydrate optional Google Auth profile
         const savedUser = await GoogleAuth.getSavedGoogleUser();
         if (savedUser) setGoogleUser(savedUser);
@@ -303,6 +319,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     void hydrate();
+    return () => { DownloadManager.detachPersistentObservers(); };
   }, []);
 
   const persist = useCallback((key: string, value: unknown) => {
@@ -316,6 +333,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (persistenceReady) persist(STORAGE_KEYS.history, history); }, [history, persistenceReady, persist]);
   useEffect(() => { if (persistenceReady) persist(STORAGE_KEYS.downloads, downloads); }, [downloads, persistenceReady, persist]);
   useEffect(() => { if (persistenceReady) persist(STORAGE_KEYS.catalog, videoCatalog); }, [videoCatalog, persistenceReady, persist]);
+
+  useEffect(() => {
+    const listener = AppState?.addEventListener('change', state => {
+      if (state === 'active' && downloadsReady.current) void DownloadManager.refreshPersistentDownloads().catch(() => setStorageError('Download state could not be refreshed.'));
+    });
+    return () => listener?.remove();
+  }, []);
 
   const mutations = useRef<Promise<unknown>>(Promise.resolve());
   const runMutation = useCallback((task: () => Promise<void>): Promise<boolean> => {
@@ -437,7 +461,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (signal?.aborted || !ownsDownload(lease) || resettingDownloads.current || epoch !== downloadEpoch.current) throw new Error('Local data changed. Please retry the download.');
       const existing = downloadsRef.current.find(d => storedDownloadFileName(d) === name);
       if (existing?.status === 'completed' && file.exists && (file.size ?? 0) > 0) {
-        setDownloads(prev => prev.map(d => d === existing ? { ...d, uri: DownloadManager.localUri(name) } : d));
+        setDownloads(prev => prev.map(d => d === existing ? { ...d, uri: file.uri ?? DownloadManager.localUri(name) } : d));
         throw new Error('This format is already saved. Open it from your Library.');
       }
       setDownloads(prev => [{ ...item, status: 'queued' as const, progress: 0, downloadedAt: Date.now() }, ...prev.filter(d => storedDownloadFileName(d) !== name)]);
@@ -455,13 +479,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (resettingDownloads.current) return Promise.reject(new Error('Local data is being cleared. Please retry the download.'));
     // No await separates the ownership check from native reservation. Repeated
     // starts with the same lease share one native task/setup promise.
-    operation.start = DownloadManager.start(options);
+    const item = downloadsRef.current.find(row => storedDownloadFileName(row) === lease.fileName);
+    operation.start = DownloadManager.start({ ...options,
+      catalogue: item ? { title: item.title, channel: item.channel, thumbnail: item.thumbnail, duration: item.duration, format: item.format, mimeType: item.mimeType } : options.catalogue,
+      recoverSource: options.recoverSource ?? ((_status, signal) => recoverStoredSource(options.videoId, options.fileName, signal)),
+    }).then(task => {
+      if (task.persistentId && ownsDownload(lease)) setDownloads(prev => prev.map(row => storedDownloadFileName(row) === lease.fileName ? { ...row, persistentJobId: task.persistentId } : row));
+      return task;
+    });
     return operation.start;
   }, []);
 
-  const updateDownloadJob = useCallback((lease: DownloadLease, progress: number, status: Exclude<OfflineDownloadItem['status'], 'completed'>) => {
+  const updateDownloadJob = useCallback((lease: DownloadLease, progress: number, status: Exclude<OfflineDownloadItem['status'], 'completed'>, message?: string) => {
     if (!ownsDownload(lease)) return false;
-    setDownloads(prev => prev.map(d => storedDownloadFileName(d) === lease.fileName ? { ...d, progress, status } : d));
+    setDownloads(prev => prev.map(d => storedDownloadFileName(d) === lease.fileName ? { ...d, progress, status, error: message } : d));
     if (status === 'failed') downloadOperations.current.delete(lease.fileName);
     return true;
   }, []);
@@ -474,6 +505,52 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } : d));
     downloadOperations.current.delete(lease.fileName);
     return true;
+  }, []);
+
+  function persistentRecord(job: DownloadManager.PersistentDownload): OfflineDownloadItem {
+    return { videoId: job.videoId, title: job.title || job.videoId, channel: job.channel || '', thumbnail: job.thumbnail || '',
+      duration: job.duration, fileName: job.fileName, mimeType: job.mimeType, format: job.format,
+      uri: job.uri, status: job.status === 'publishing' ? 'processing' : job.status === 'cancelled' ? 'failed' : job.status,
+      progress: job.progress, persistentJobId: job.id, downloadedAt: job.downloadedAt || Date.now(), error: job.error,
+      fileSize: job.sizeBytes ? `${(job.sizeBytes / 1048576).toFixed(1)} MB` : undefined };
+  }
+  function attachPersistent(job: DownloadManager.PersistentDownload, supplied?: Extract<DownloadOperation, { kind: 'job' }>) {
+    const name = job.fileName;
+    if (downloadOperations.current.has(name) && downloadOperations.current.get(name) !== supplied) return;
+    const lease: DownloadLease = supplied?.lease ?? Object.freeze({ fileName: name, generation: ++downloadSequence.current });
+    const operation: Extract<DownloadOperation, { kind: 'job' }> = supplied ?? { kind: 'job', lease };
+    downloadOperations.current.set(name, operation);
+    const handle = DownloadManager.observePersistentDownload(job, {
+      videoId: job.videoId, fileName: name, uri: 'https://www.youtube.com/',
+      recoverSource: (_status, signal) => recoverStoredSource(job.videoId, name, signal),
+      onProgress: progress => updateDownloadJob(lease, progress, 'downloading'),
+      onState: (state, progress, message) => updateDownloadJob(lease, progress, state, message),
+      onComplete: (uri, metadata) => completeDownloadJob(lease, uri, metadata.sizeBytes),
+      onError: message => updateDownloadJob(lease, job.progress, 'failed', message),
+    });
+    operation.start = Promise.resolve(handle);
+  }
+  const pauseDownload = useCallback(async (name: string) => {
+    const operation = downloadOperations.current.get(name);
+    if (operation?.kind !== 'job' || !operation.start) throw new Error('This transfer cannot be paused.');
+    const task = await operation.start; await task.pause();
+    if (ownsDownload(operation.lease)) updateDownloadJob(operation.lease, downloadsRef.current.find(d => storedDownloadFileName(d) === name)?.progress ?? 0, 'paused');
+  }, []);
+  const resumeDownload = useCallback(async (name: string) => {
+    if (resettingDownloads.current) throw new Error('Local data is being cleared.');
+    const epoch = downloadEpoch.current;
+    const operation = downloadOperations.current.get(name);
+    if (operation?.kind === 'job' && operation.start) { await (await operation.start).resume(); return; }
+    if (operation) throw new Error('The previous download operation is still finishing.');
+    const lease: DownloadLease = Object.freeze({ fileName: name, generation: ++downloadSequence.current });
+    const reservation: Extract<DownloadOperation, { kind: 'job' }> = { kind: 'job', lease };
+    downloadOperations.current.set(name, reservation);
+    try {
+      const job = await DownloadManager.resumePersistentDownload(name);
+      if (!ownsDownload(lease) || epoch !== downloadEpoch.current || resettingDownloads.current) return;
+      setDownloads(prev => [persistentRecord(job), ...prev.filter(d => storedDownloadFileName(d) !== name)]);
+      attachPersistent(job, reservation);
+    } catch (error) { if (ownsDownload(lease)) downloadOperations.current.delete(name); throw error; }
   }, []);
 
   const deleteDownloadAsset = useCallback((item: OfflineDownloadItem): Promise<boolean> => {
@@ -538,6 +615,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [runMutation, writeCollection]);
 
   const clearDownloadAssets = useCallback(async (): Promise<boolean> => {
+    await DownloadManager.clearPersistentDownloads();
     const results = await Promise.all(downloadsRef.current.map(deleteDownloadAsset));
     for (const [name, operation] of downloadOperations.current) {
       if (operation.kind === 'job') downloadOperations.current.delete(name);
@@ -592,7 +670,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     removeVideoFromPlaylist,
     deletePlaylist,
     addDownload, getDownloadEpoch, beginDownload, startDownloadJob, updateDownloadJob, completeDownloadJob,
-    removeDownload,
+    removeDownload, pauseDownload, resumeDownload,
     updateDownloadProgress,
     subscriptions,
     isSubscribed,
@@ -605,7 +683,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     playlists, likedVideoIds, savedVideoIds, history, downloads, videoCatalog, hydrated, storageError,
     subscriptions, isSubscribed, toggleSubscription, googleUser, disconnectGoogle,
     toggleLike, toggleSave, recordHistory, createPlaylist, addVideoToPlaylist,
-    removeVideoFromPlaylist, deletePlaylist, addDownload, getDownloadEpoch, beginDownload, startDownloadJob, updateDownloadJob, completeDownloadJob, removeDownload, updateDownloadProgress,
+    removeVideoFromPlaylist, deletePlaylist, addDownload, getDownloadEpoch, beginDownload, startDownloadJob, updateDownloadJob, completeDownloadJob, removeDownload, pauseDownload, resumeDownload, updateDownloadProgress,
     clearHistory, clearLocalData, clearDownloads,
   ]);
 

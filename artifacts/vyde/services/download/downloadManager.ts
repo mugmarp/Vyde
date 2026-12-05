@@ -15,10 +15,12 @@
  */
 
 import * as FileSystem from 'expo-file-system/legacy';
+import * as NativeDownloads from './nativeDownloads';
 import { extractAudio } from '../media/audioProcessor';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
+export type DownloadTransferState = 'queued' | 'downloading' | 'retrying' | 'waiting-network' | 'paused' | 'needs-source' | 'processing' | 'failed';
 export interface DownloadTransferSource {
   /** Remote HTTPS URL of the media stream */
   uri: string;
@@ -31,10 +33,13 @@ export interface DownloadTransferSource {
   /** Source-specific request headers supplied by the resolver. */
   headers?: Record<string, string>;
   processing?: 'extract-audio';
+  expiresAt?: number;
 }
 
 export interface DownloadStartOptions extends DownloadTransferSource {
   videoId: string;
+  catalogue?: { title: string; channel: string; thumbnail: string; duration?: string | null; format: 'mp4' | 'audio'; mimeType?: string };
+  onState?: (state: DownloadTransferState, progress: number, message?: string) => void;
   /** One bounded replacement plan, retaining this destination's ownership. */
   recoverSource?: (httpStatus: number, signal: AbortSignal) => Promise<DownloadTransferSource | null>;
   onProcessing?: () => void;
@@ -45,6 +50,7 @@ export interface DownloadStartOptions extends DownloadTransferSource {
 
 export interface DownloadTask {
   videoId: string;
+  persistentId?: number;
   pause: () => Promise<void>;
   resume: () => Promise<void>;
   cancel: () => Promise<void>;
@@ -75,7 +81,7 @@ const activeDownloads = new Map<string, ActiveDownload>();
 const deletingDownloads = new Map<string, Promise<void>>();
 
 export function isActive(fileName: string): boolean {
-  return activeDownloads.has(fileName) || deletingDownloads.has(fileName);
+  return NativeDownloads.isActive(fileName) || activeDownloads.has(fileName) || deletingDownloads.has(fileName);
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -98,7 +104,11 @@ export function localUri(fileName: string): string {
 }
 
 /** Strict catalogue reconciliation: I/O failures are not "missing file". */
-export async function inspectDownload(fileName: string): Promise<{ exists: boolean; size?: number }> {
+export async function inspectDownload(fileName: string): Promise<{ exists: boolean; size?: number; uri?: string }> {
+  if (NativeDownloads.available()) {
+    const job = (await NativeDownloads.list()).find(row => row.fileName === fileName && row.status === 'completed');
+    if (job) return { exists: true, size: job.sizeBytes, uri: job.uri };
+  }
   const info = await FileSystem.getInfoAsync(localUri(fileName));
   if (info.exists && info.isDirectory) throw new Error('The download destination is a directory.');
   return info.exists ? { exists: true, size: info.size } : { exists: false };
@@ -136,6 +146,10 @@ export async function fileSize(fileName: string): Promise<number | null> {
  * Returns a DownloadTask with pause/resume/cancel controls.
  */
 export async function start(options: DownloadStartOptions): Promise<DownloadTask> {
+  if (NativeDownloads.available()) {
+    if (isActive(options.fileName)) throw new Error('This download is already active.');
+    return NativeDownloads.start(options);
+  }
   const { videoId, uri, fileName, onProgress, onComplete, onError, onProcessing } = options;
   if (new URL(uri).protocol !== 'https:') throw new Error('A secure media source is required.');
   if (options.expectedBytes !== undefined && (!Number.isSafeInteger(options.expectedBytes) || options.expectedBytes <= 0)) {
@@ -398,6 +412,7 @@ export async function deleteDownload(fileName: string): Promise<void> {
   const existing = deletingDownloads.get(fileName);
   if (existing) return existing;
   const deletion = (async () => {
+    await NativeDownloads.remove(fileName);
     await cancelDownload(fileName);
     await FileSystem.deleteAsync(destination, { idempotent: true });
   })();
@@ -451,3 +466,14 @@ export function suggestFileName(videoId: string, contentType: string): string {
   if (['m4a', 'webm', 'mp3', 'ogg'].includes(contentType)) return `${videoId}.${contentType}`;
   return `${videoId}.mp4`;
 }
+
+export const getPersistentDownloads = NativeDownloads.list;
+export const observePersistentDownload = NativeDownloads.observe;
+export type { PersistentDownload } from './nativeDownloads';
+
+export const resumePersistentDownload = NativeDownloads.resumeStored;
+export const detachPersistentObservers = NativeDownloads.detachObservers;
+
+export const clearPersistentDownloads = NativeDownloads.clearAll;
+
+export const refreshPersistentDownloads = NativeDownloads.refreshObservers;

@@ -637,7 +637,7 @@ export default function PlayerScreen() {
       const size = Number(selection?.source.contentLength);
       const transfer: DownloadManager.DownloadTransferSource = selection ? {
         fileName: DownloadManager.suggestFileName(videoId, extension),
-        uri: selection.source.uri, headers: selection.source.headers, expectedMimeType: mimeType,
+        uri: selection.source.uri, headers: selection.source.headers, expiresAt: selection.source.expiresAt, expectedMimeType: mimeType,
         expectedBytes: Number.isSafeInteger(size) && size > 0 ? size : undefined,
       } : fallback!;
       const fileName = DownloadManager.suggestFileName(videoId, extension);
@@ -655,6 +655,7 @@ export default function PlayerScreen() {
         ...transfer, videoId, fileName,
         recoverSource: !transfer.processing && targetFormat === 'audio' && extension === 'm4a'
           ? (_status, signal) => resolveAudioFallback(videoId, liveVideo.nativePlaybackCandidates, fileName, signal) : undefined,
+        onState: (state, progress, message) => updateDownloadJob(job, progress, state, message),
         onProcessing: () => updateDownloadJob(job, 1, 'processing'),
         onProgress: progress => updateDownloadJob(job, progress, 'downloading'),
         onComplete: (localUri, metadata) => {

@@ -334,3 +334,12 @@ Diagnostic run [47120017999](https://github.com/mugmarp/Vyde/actions/runs/471200
 [Recorded provenance and verification evidence](audit-evidence/2026-12-05-batch22.json) contains APK hashes, application IDs, source revisions and public signer certificate fingerprints. Ordinary and diagnostic artifacts have different source revisions; subsequent documentation commits do not change those embedded identities. All builds/typechecks/exports ran in Actions.
 
 Waydroid remains stopped on this laptop at this check. The owner's earlier video/caption success is retained as runtime evidence for that tested baseline, not a test reproduced by the agent. The native prototype has not been played, and no successful native token acceptance, captions, HD pairing or download is claimed. The next promotion gate is the same-content/network comparison when the Android environment is available. SABR/UMP, candidate downloads/processing, durable recovery and the remaining runtime gates stay open.
+
+
+## Batch 23 — Persistent Android download recovery (5 December)
+
+Adds a native SQLite download journal, durable private partials and platform JobScheduler transfers behind the existing Expo UI. Android 14+ uses user-initiated transfer jobs; older Android uses ordinary constrained jobs with their scheduling/time limits. Library exposes Pause, Resume and Retry. Stored native catalogue metadata reconstructs work after JavaScript restart. The working playback engine remains the default.
+
+Safe Range/If-Range resume requires a validated unchanged resource; ignored ranges truncate, changed validators restart, and changed signed URLs discard partial bytes. Transient failures use bounded backoff and Retry-After. Publication validates container/tracks and preserves crash recovery. Ownership and reset epochs prevent late work from reviving deleted downloads. Native refresh of expired sources while JavaScript is unavailable is not implemented.
+
+[ADR-006](decisions/ADR-006_PERSISTENT_ANDROID_DOWNLOADS.md) records architecture, dependency/license choices, older-Android limitations, integrity boundaries and runtime acceptance gates. New JS ownership/recovery cases and 12 JVM HTTP/container cases accompany the implementation. CI must verify the new typechecks, native compilation, test XML and APKs; no local build, export, Gradle task or typecheck ran. No device/Waydroid download success is claimed. Paired-track HD merge, MP3 conversion, offline caption sidecars, background extractor refresh and runtime interruption/export validation remain open.

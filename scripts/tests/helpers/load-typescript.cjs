@@ -23,6 +23,8 @@ function createLoader(stubs = {}, fetch = async () => { throw new Error('Unexpec
     }).outputText;
     function requireMock(name) {
       if (Object.hasOwn(stubs, name)) return stubs[name];
+      if (name === 'expo') return { requireOptionalNativeModule: () => null }; // Node has no native download worker.
+
       const base = name.startsWith('@/') ? path.join(appRoot, name.slice(2))
         : name.startsWith('.') ? path.resolve(path.dirname(filename), name) : null;
       if (!base) throw new Error(`Unmocked platform dependency: ${name}`);

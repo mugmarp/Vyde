@@ -2,7 +2,7 @@ const { createLoader, settle } = require('./load-typescript.cjs');
 
 // A small hook host drives the production provider's async initialization and
 // subsequent persistence effects. It does not render or simulate native UI.
-function providerFixture({ database = {}, failReads = false, databaseReadsFail = false, storedValues = {}, platform = 'android', writeOperation = async () => {}, storageWriteOperation = async () => {}, databaseValues = {}, deleteOperation = async () => {}, inspectOperation = async () => ({ exists: false }), startOperation = async options => ({ videoId: options.videoId }) } = {}) {
+function providerFixture({ database = {}, failReads = false, databaseReadsFail = false, storedValues = {}, platform = 'android', writeOperation = async () => {}, storageWriteOperation = async () => {}, databaseValues = {}, deleteOperation = async () => {}, inspectOperation = async () => ({ exists: false }), startOperation = async options => ({ videoId: options.videoId }), persistentJobs = [], observeOperation = (job, options) => ({ videoId: job.videoId, persistentId: job.id, pause: async () => {}, resume: async () => {} }), resumeOperation = async name => persistentJobs.find(job => job.fileName === name) } = {}) {
   const state = [], dependencies = [], effects = [], writes = [], deleted = [], mutations = [];
   let cursor = 0, reads = 0;
   const hooks = {
@@ -46,7 +46,9 @@ function providerFixture({ database = {}, failReads = false, databaseReadsFail =
     },
     '@/services/db': db,
     '@/services/auth': { getSavedGoogleUser: async () => null },
+    '@/services/download/recoverSource': { recoverStoredSource: async () => null },
     '@/services/download/downloadManager': {
+      getPersistentDownloads: async () => persistentJobs, observePersistentDownload: observeOperation, resumePersistentDownload: resumeOperation, refreshPersistentDownloads: async () => {}, detachPersistentObservers: () => {}, clearPersistentDownloads: async () => {},
       isActive: () => false,
       start: startOperation,
       inspectDownload: inspectOperation,
