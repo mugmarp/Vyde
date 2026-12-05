@@ -20,7 +20,7 @@ class TransferEngineTest {
   private fun run(active: () -> Boolean = { true }) = TransferEngine().transfer(TransferSource(server.url("/media").toString(), emptyMap(), 20, "video/mp4"), file, saved, active) { saved = it }
 
   @Test fun interruptedConnectionResumesOnlyWithMatchingStrongValidator() {
-    server.enqueue(response().setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE))
+    server.enqueue(response().setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY))
     assertThrows(NetworkFailure::class.java) { run() }
     assertTrue(saved.bytes in 1..19)
     val offset = saved.bytes.toInt()
@@ -33,7 +33,7 @@ class TransferEngineTest {
     assertEquals(20L, run().bytes); assertEquals(0, server.requestCount)
   }
   @Test fun partialBytesWithoutAValidatorAreDiscardedOnRetry() {
-    server.enqueue(response().removeHeader("ETag").setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE))
+    server.enqueue(response().removeHeader("ETag").setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY))
     assertThrows(NetworkFailure::class.java) { run() }; assertEquals(0L, saved.bytes)
     server.enqueue(response()); run(); server.takeRequest(); assertNull(server.takeRequest().getHeader("Range")); assertEquals(content, file.readText())
   }
@@ -92,7 +92,7 @@ class TransferEngineTest {
   @Test fun errorDocumentsAndTruncatedBodiesAreNotAccepted() {
     server.enqueue(MockResponse().setBody("<html>blocked</html>").setHeader("Content-Type", "text/html"))
     assertThrows(InvalidResponse::class.java) { run() }
-    server.enqueue(response().setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE)); assertThrows(NetworkFailure::class.java) { run() }
+    server.enqueue(response().setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)); assertThrows(NetworkFailure::class.java) { run() }
   }
   @Test fun containerValidationRejectsRenamedOrMislabelledOutputs() {
     val mp4 = byteArrayOf(0, 0, 0, 20) + "ftypisom".toByteArray()
