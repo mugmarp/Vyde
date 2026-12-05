@@ -27,9 +27,9 @@ class VydeMediaModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("VydeMedia")
     AsyncFunction("enqueueDownload") Coroutine { data: Map<String, Any?>, epoch: Double -> withContext(Dispatchers.IO) { downloads().enqueue(data, epoch.toLong()) } }
-    AsyncFunction("getDownloadEpoch") Coroutine { withContext(Dispatchers.IO) { downloads().epoch().toDouble() } }
-    AsyncFunction("clearDownloadJobs") Coroutine { withContext(Dispatchers.IO) { downloads().clearAll() } }
-    AsyncFunction("listDownloadJobs") Coroutine { withContext(Dispatchers.IO) { downloads().list() } }
+    AsyncFunction("getDownloadEpoch") Coroutine { -> withContext(Dispatchers.IO) { downloads().epoch().toDouble() } }
+    AsyncFunction("clearDownloadJobs") Coroutine { -> withContext(Dispatchers.IO) { downloads().clearAll() } }
+    AsyncFunction("listDownloadJobs") Coroutine { -> withContext(Dispatchers.IO) { downloads().list() } }
     AsyncFunction("pauseDownloadJob") Coroutine { id: Int -> withContext(Dispatchers.IO) { downloads().pause(id) } }
     AsyncFunction("resumeDownloadJob") Coroutine { id: Int -> withContext(Dispatchers.IO) { downloads().resume(id) } }
     AsyncFunction("replaceDownloadSource") Coroutine { id: Int, data: Map<String, Any?> -> withContext(Dispatchers.IO) { downloads().replaceSource(id, data) } }

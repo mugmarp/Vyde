@@ -25,7 +25,7 @@ Deletion and reset stop the owned worker, wait for termination and remove its kn
 ## Boundaries and remaining work
 
 - Expired/refused URLs become `needs-source`. The existing resolver refreshes the selected output while JavaScript is available. There is no unattended native extractor refresh yet. A changed source always starts fresh.
-- This service handles a single media input and existing AAC demux. Paired-track HD merge, SABR/UMP transfer, MP3 transcoding, offline caption sidecars and export integration are separate capabilities, not delivered by durability alone.
+- This service handles a single media input and existing AAC demux. Paired-track HD merge, SABR/UMP transfer, MP3 transcoding, offline caption sidecars and export acceptance are separate capabilities, not delivered by durability alone.
 - UIDT requires a visible user action and a job notification. Scheduling failure is visible as paused with Resume instructions. It does not silently claim a job started.
 - Pre-Android-14 ordinary-job time limits need explicit acceptance or a maintained foreground-service fallback before equivalent background guarantees.
 - No Android phone or running Waydroid is currently available. Screen-off, notification permission behavior, reboot, OS stop, Wi-Fi/mobile switching, low storage and actual offline playback/export remain runtime gates.
@@ -41,3 +41,5 @@ Neither a passing JVM suite nor APK compilation proves JobScheduler lifecycle be
 - [Android UIDT lifecycle, constraints and stop behavior](https://developer.android.com/develop/background-work/background-tasks/uidt)
 - [Android long-running work and Android 16 quota considerations](https://developer.android.com/develop/background-work/background-tasks/persistent/how-to/long-running)
 - [HTTP validators, Range and If-Range](https://httpwg.org/specs/rfc9110.html)
+
+[Runtime recovery acceptance procedure](../testing/ANDROID_DOWNLOAD_RECOVERY.md) separates the pending Android checks from executed automated tests.
