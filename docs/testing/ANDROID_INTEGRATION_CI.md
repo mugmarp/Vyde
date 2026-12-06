@@ -23,7 +23,7 @@ The positive media fixture is generated PCM WAV, read through Android MediaExtra
 
 ## Evidence gate
 
-`scripts/ci/verify_android_integration.py` requires both connected suites: eight distinct journal/publication cases and four worker/audio cases, with no failure/error/skip. Missing results or NO-SOURCE cannot pass. Three Python tests exercise this report gate, including negative fixtures. XML, HTML and source identity are archived in `vyde-android-integration-<attempt>` for new runs; Gradle/instrumentation failure details also remain in workflow logs.
+`scripts/ci/verify_android_integration.py` requires all three connected suites: eight distinct journal/publication cases, four worker/audio cases and six live HTTPS cases, with no failure/error/skip. Missing results or NO-SOURCE cannot pass. Three Python tests exercise this report gate, including negative fixtures. XML, HTML and source identity are archived in `vyde-android-integration-<attempt>` for new runs; Gradle/instrumentation failure details also remain in workflow logs.
 
 A dependency-download failure is an infrastructure failure, not an executed test. The first attempt encountered Maven Central HTTP 429 for listenablefuture; all Android execution steps were skipped. A retry must succeed and its XML be inspected before recording any integration pass.
 
@@ -42,7 +42,7 @@ The integration job compiles only its x86_64 emulator ABI. Ordinary APK ABI conf
 
 ## Still outside current coverage
 
-SQLite close/reopen is not an actual killed/restarted process. The worker cases process complete saved inputs; they do not transfer live HTTP bodies. Granted notification permission does not establish denial or delivery/control behavior. The suite does not prove mid-conversion cancellation, mixed A/V input handling, background source resolution, network interruptions, reboot/force-stop, audible playback or export receipt. Subsequent integration slices and the runtime recovery matrix must cover these separately. CI emulator results do not replace physical Samsung lifecycle/codec acceptance.
+SQLite close/reopen is not an actual killed/restarted process. The original worker/audio cases process complete saved inputs; the live HTTPS suite exercises actual bodies against a controlled server. Granted notification permission does not establish denial or delivery/control behavior. The suite does not prove mid-conversion cancellation, mixed A/V input handling, background source resolution, actual network-interface loss/switching, reboot/force-stop, audible playback or export receipt. Subsequent integration slices and the runtime recovery matrix must cover these separately. CI emulator results do not replace physical Samsung lifecycle/codec acceptance.
 
 ## Verified first execution
 
@@ -51,3 +51,26 @@ Source `ecefbd4e7650cf65f3eaefd7fba8300b81417299`, run 47637834416 **attempt 2**
 ## Verified worker/audio execution
 
 Run [47639392391](https://github.com/mugmarp/Vyde/actions/runs/47639392391), source `46fce8e0a4b2907d8f6f666f10001a26487adc22`, passed all **12 connected tests**, with no failures/errors/skips. Artifact [15983049114](https://github.com/mugmarp/Vyde/actions/runs/47639392391/artifacts/15983049114) was downloaded and its XML, source identity and new test names inspected. It also includes logcat and JobScheduler diagnostics. Ordinary APK workflow 47639392266 remains pending at this checkpoint; this test-only change does not claim a new functional app release.
+
+
+## Six live HTTPS worker cases
+
+Introduced in `84c96f7`, with the bounded retry fix in `1942466`. These cases use the production enqueue, UIDT scheduling, transfer, journal and publication path against a controlled TLS server on the Actions host:
+
+1. Truncate a response halfway through; require automatic retry with a positive Range offset and matching If-Range validator.
+2. Pause during the persisted retry wait; require worker shutdown and no extra request while paused, then resume from the saved offset.
+3. Pause a live throttled transfer and resume from its durable checkpoint.
+4. Return HTTP 200 despite a Range request; require a clean restart rather than appending a full response.
+5. Change the entity validator during resume; require discarding the old partial entity and making a fresh full request.
+6. Remove a running transfer; require its row and owned temporary/output files to disappear.
+
+Every completed output must match the generated fixture's full SHA-256 and pass Android MediaExtractor validation. The payloads are two distinct, generated two-MiB PCM WAV representations. They exercise byte integrity rather than YouTube extraction or output-format coverage.
+
+TLS uses an ephemeral CI-only identity trusted only by the test target for emulator host 10.0.2.2. No production trust configuration changes. The server archives request ranges, validators and representation hashes. The wrapper preserves the original Gradle exit status and collects logcat/scheduler diagnostics. Gradle removes the disposable target after tests, so private files cannot be relied on as post-test diagnostics; timeout state is also logged.
+
+The first two live runs failed the automatic retry case: `jobFinished(true)` was recorded, a pending job remained after 90 seconds, and the server saw no second request. Four other new cases passed. This is evidence of a stalled scheduler handoff in this scenario, not a proven Android framework defect. The fix keeps up to two short waits (30 seconds combined) inside the interruptible worker; longer waits still return to Android. Five JVM cases cover the budget boundaries. Acceptance of the fix requires the new run and its XML; source changes alone are not success evidence.
+
+
+## Verified live-transfer execution
+
+Source `19424664f97eb324d96be7815ad10202e2a788c6`, [run 47643243433](https://github.com/mugmarp/Vyde/actions/runs/47643243433), passed 18 connected cases and 25 JVM cases. Artifact [15984499888](https://github.com/mugmarp/Vyde/actions/runs/47643243433/artifacts/15984499888) was downloaded and inspected. Both dropped-body cases resumed at byte 1,048,598 with the original strong ETag and produced byte-exact validated media. The two automatic-recovery cases finished in about 15.7 seconds each. Long-delay/exhausted-budget scheduler recovery remains an explicit unverified scenario; bounded short retries do not close it. See [machine evidence](../audit-evidence/2026-12-06-batch27.json).

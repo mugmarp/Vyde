@@ -1,6 +1,6 @@
 # Vyde: remaining execution phases
 
-Updated: 6 December 2026, Africa/Kampala. Source baseline: `6cf9186`; later documentation commits do not change the tested APK. This is the continuation order within the master plan, not a replacement release contract.
+Updated: 6 December 2026, Africa/Kampala. APK baseline: `6cf9186`; controlled Android integration source: `1942466`. Documentation commits do not change tested binaries. This is the continuation order within the master plan, not a replacement release contract.
 
 ## Established baseline
 
@@ -12,13 +12,13 @@ Native downloads have a SQLite journal, checkpointed HTTP transfer, guarded resu
 
 Master-plan references: 03, 06, 07, 10.
 
-- Two slices implemented and verified: twelve instrumentation cases passed on API-35 in Actions run 47639392391, including actual scheduled processing and AAC demux/cleanup. See [coverage and exclusions](testing/ANDROID_INTEGRATION_CI.md). All Android builds remain in Actions.
-- Actual SQLite/native facade, Android MediaExtractor, scheduled cached-input processing and AAC demux coverage now exists; extend it to live HTTP transfer, worker interruption and actual process recreation.
+- Three slices implemented and verified: eighteen instrumentation cases and twenty-five JVM cases passed on API-35 in Actions run 47643243433, including scheduled processing, AAC demux/cleanup and controlled HTTPS interruption/resume. See [coverage and exclusions](testing/ANDROID_INTEGRATION_CI.md). All Android builds remain in Actions.
+- Actual SQLite/native facade, Android MediaExtractor, scheduled cached-input processing and AAC demux coverage now exists; Controlled HTTPS transfer, short-interruption retry and pause/removal are now covered; extend this to actual process recreation, OS stops and long scheduler delays.
 - Test reopening the journal, invalid publication beside a healthy completion, claim ownership, reset/delete races, late enqueue and recovery after partial failure.
 - Exercise worker scheduling/control and Android media validation/AAC processing with deterministic media and a controlled server. Archive test reports and failure diagnostics.
 - Separate ordinary process recreation, OS job stop/requeue, reboot and user force-stop. Do not label a simulated callback as a real process-death test.
 
-Exit: new tests run successfully against Android APIs in CI and retain their evidence. Emulator coverage complements, rather than replaces, later Waydroid/physical-device testing. Runner/emulator configuration remains to be implemented and verified.
+Exit: new tests run successfully against Android APIs in CI and retain their evidence. Emulator coverage complements, rather than replaces, later Waydroid/physical-device testing. Runner/emulator configuration and the first three integration slices are implemented and verified. Actual process recreation and broader lifecycle scenarios remain open.
 
 ## 2. Production media reliability and extractor decision
 

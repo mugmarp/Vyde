@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-06",
+  "sourceCommit": "19424664f97eb324d96be7815ad10202e2a788c6",
+  "integrationRun": 47643243433,
+  "job": 146062200560,
+  "attempt": 1,
+  "status": "success",
+  "artifact": 15984499888,
+  "platform": "Android 15/API 35 x86_64 CI emulator",
+  "xmlDownloadedAndInspected": true,
+  "tests": 18,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "suites": {
+    "DownloadIntegrationTest": 8,
+    "LiveTransferIntegrationTest": 6,
+    "WorkerAndAudioIntegrationTest": 4
+  },
+  "jvmTests": 25,
+  "nodeTests": 342,
+  "pythonGateTests": 3,
+  "fixtureServerTests": 5,
+  "newCases": [
+    "liveWorkerPauseResumeUsesDurableOffset",
+    "removeStopsLiveWorkerAndDeletesOwnedFiles",
+    "ignoredRangeRestartsWithoutAppendingFullBody",
+    "interruptedHttpsBodyRetriesWithValidatedRange",
+    "changedEntityCannotMixOldAndNewBytes",
+    "pauseDuringRetryWaitKeepsCheckpointAndCanResume"
+  ],
+  "resumedDropOffset": 1048598,
+  "resumedIfRange": "\"fixture-v1\"",
+  "diagnostics": [
+    "source-commit.txt",
+    "fixture-server.log",
+    "logcat.txt",
+    "jobscheduler.txt"
+  ],
+  "precedingFailedRuns": [
+    47641372180,
+    47642365706
+  ],
+  "fix": "Two interruptible in-job retry waits capped at 30 seconds combined; long waits retain scheduler fallback",
+  "normalCiRun": 47643243563,
+  "normalCiStatusAtCheckpoint": "pending",
+  "notEstablished": [
+    "long Retry-After or exhausted-budget Android rescheduling",
+    "actual process death/reboot/force-stop",
+    "real network-interface loss/switching",
+    "notification denial",
+    "live YouTube extraction or playback",
+    "mid-conversion cancellation",
+    "mixed A/V processing",
+    "audible output or export receipt",
+    "physical hardware acceptance"
+  ],
+  "phaseComplete": false
+}
