@@ -30,84 +30,103 @@ class NativeDownloadService : JobService() {
     executor.execute {
       work.thread = Thread.currentThread()
       var retry = false
-      var runToken: String? = null
+      val retryBudget = InlineRetryBudget()
       try {
-        if (row.nextRetry > System.currentTimeMillis()) { retry = true; return@execute }
-        if (downloads.recoverPublication(id) { !work.stopped.get() }) {
-          when (downloads.store.row(id)?.status) {
-            "completed" -> notify(params, row, "Ready offline", false)
-            "failed" -> notify(params, row, "Recovered media needs retry in Vyde", false)
+        while (!work.stopped.get()) {
+          val row = downloads.store.row(id) ?: break
+          if (row.status in listOf("paused", "completed", "failed", "cancelled", "needs-source")) { retry = false; break }
+          val delay = (row.nextRetry - System.currentTimeMillis()).coerceAtLeast(0)
+          if (retry || delay > 0) {
+            if (!retryBudget.take(delay)) { retry = true; break }
+            notify(params, row, "Waiting to retry", true)
+            // Interruptible: pause, removal and Android stop retain control of the row.
+            if (delay > 0) Thread.sleep(delay)
+            if (work.stopped.get()) { retry = false; break }
           }
-          return@execute
-        }
-        val current = downloads.lock(row.name).withLockValue {
-          val snapshot = requireNotNull(downloads.store.row(id))
-          if (work.stopped.get() || snapshot.status in listOf("paused", "cancelled", "completed")) throw TransferStopped()
-          downloads.store.begin(id)
-        }
-        runToken = current.run
-        val saved = current.checkpoint
-        val data = current.data
-        val alreadyTransferred = saved.total > 0 && saved.bytes == saved.total && downloads.store.part(current).length() == saved.total
-        val expiry = data.optDouble("expiresAt", Double.POSITIVE_INFINITY)
-        if (!alreadyTransferred && expiry.isFinite() && expiry <= System.currentTimeMillis() + 5000) throw SourceRequired(403)
-        val headers = mutableMapOf("Referer" to "https://www.youtube.com/", "Origin" to "https://www.youtube.com")
-        data.optJSONObject("headers")?.let { values -> values.keys().forEach { key -> headers[key] = values.getString(key) } }
-        val source = TransferSource(data.getString("uri"), headers, data.optLong("expectedBytes", -1), data.optString("expectedMimeType").takeIf { it.isNotBlank() && it != "null" })
-        work.engine.transfer(source, downloads.store.part(current), saved,
-          { !work.stopped.get() && !Thread.currentThread().isInterrupted },
-          { state ->
-            downloads.store.checkpoint(id, current.run, state)
-            notify(params, current, if (state.total > 0) "${state.bytes * 100 / state.total}% downloaded" else "${state.bytes} bytes downloaded", true)
-          })
-        if (work.stopped.get()) throw TransferStopped()
-        var publish = downloads.store.part(current)
-        if (data.optString("processing") == "extract-audio") {
-          downloads.lock(row.name).withLockValue {
-            if (work.stopped.get() || !downloads.store.owns(id, current.run)) throw TransferStopped()
-            downloads.store.state(id, "processing")
+          retry = false
+          var runToken: String? = null
+          try {
+            if (downloads.recoverPublication(id) { !work.stopped.get() }) {
+              when (downloads.store.row(id)?.status) {
+                "completed" -> notify(params, row, "Ready offline", false)
+                "failed" -> notify(params, row, "Recovered media needs retry in Vyde", false)
+              }
+              return@execute
+            }
+            val current = downloads.lock(row.name).withLockValue {
+              val snapshot = requireNotNull(downloads.store.row(id))
+              if (work.stopped.get() || snapshot.status in listOf("paused", "cancelled", "completed")) throw TransferStopped()
+              downloads.store.begin(id)
+            }
+            runToken = current.run
+            val saved = current.checkpoint
+            val data = current.data
+            val alreadyTransferred = saved.total > 0 && saved.bytes == saved.total && downloads.store.part(current).length() == saved.total
+            val expiry = data.optDouble("expiresAt", Double.POSITIVE_INFINITY)
+            if (!alreadyTransferred && expiry.isFinite() && expiry <= System.currentTimeMillis() + 5000) throw SourceRequired(403)
+            val headers = mutableMapOf("Referer" to "https://www.youtube.com/", "Origin" to "https://www.youtube.com")
+            data.optJSONObject("headers")?.let { values -> values.keys().forEach { key -> headers[key] = values.getString(key) } }
+            val source = TransferSource(data.getString("uri"), headers, data.optLong("expectedBytes", -1), data.optString("expectedMimeType").takeIf { it.isNotBlank() && it != "null" })
+            work.engine.transfer(source, downloads.store.part(current), saved,
+              { !work.stopped.get() && !Thread.currentThread().isInterrupted },
+              { state ->
+                downloads.store.checkpoint(id, current.run, state)
+                notify(params, current, if (state.total > 0) "${state.bytes * 100 / state.total}% downloaded" else "${state.bytes} bytes downloaded", true)
+              })
+            if (work.stopped.get()) throw TransferStopped()
+            var publish = downloads.store.part(current)
+            if (data.optString("processing") == "extract-audio") {
+              downloads.lock(row.name).withLockValue {
+                if (work.stopped.get() || !downloads.store.owns(id, current.run)) throw TransferStopped()
+                downloads.store.state(id, "processing")
+              }
+              notify(params, current, "Processing audio", true)
+              val output = downloads.store.processed(current)
+              check(!output.exists() || output.delete()) { "Could not reset temporary audio." }
+              PlatformAudioProcessor.extractAudio(publish, output); publish = output
+            }
+            MediaValidation.check(publish, data.optJSONObject("catalogue")?.optString("format") == "audio", data.optJSONObject("catalogue")?.optString("mimeType"))
+            java.io.FileOutputStream(publish, true).use { it.fd.sync() }
+            downloads.lock(row.name).withLockValue {
+              if (work.stopped.get() || !downloads.store.owns(id, current.run)) throw TransferStopped()
+              downloads.store.update(id, ContentValues().apply { put("status", "publishing"); put("outputSize", publish.length()) })
+              val target = downloads.store.output(current)
+              check(!target.exists()) { "A published output already exists." }
+              check(publish.renameTo(target)) { "Could not publish offline media." }
+              downloads.store.complete(id)
+            }
+            downloads.store.part(current).delete(); downloads.store.processed(current).delete()
+            notify(params, current, "Ready offline", false)
+          } catch (_: TransferStopped) {
+            // Pause/cancel/system-stop owns the persisted state. Never overwrite it.
+          } catch (error: SourceRequired) {
+            downloads.lock(row.name).withLockValue {
+              if (!work.stopped.get() && downloads.store.owns(id, runToken)) { downloads.store.state(id, "needs-source", "Media link refused or expired (HTTP ${error.status}). Open Vyde to refresh it."); notify(params, row, "Open Vyde to refresh the media link", false) }
+            }
+          } catch (error: NetworkFailure) {
+            downloads.lock(row.name).withLockValue {
+            if (!work.stopped.get() && downloads.store.owns(id, runToken)) {
+              val latest = downloads.store.row(id)
+              val failures = if ((latest?.checkpoint?.bytes ?: 0) > row.checkpoint.bytes) 1 else (latest?.failures ?: 0) + 1
+              retry = failures <= 6
+              downloads.store.update(id, ContentValues().apply {
+                put("failures", failures); put("status", if (retry) "retrying" else "failed")
+                put("error", if (retry) "Connection interrupted. Waiting to retry." else "Repeated connection failures. Tap Retry to continue.")
+                put("nextRetry", System.currentTimeMillis() + maxOf(error.retryAfterMs, minOf(300000L, 10000L * (1L shl minOf(failures - 1, 5)))))
+              })
+              notify(params, row, if (retry) "Waiting to retry" else "Tap Retry in Vyde", retry)
+            }
+            }
+          } catch (_: Exception) {
+            downloads.lock(row.name).withLockValue {
+              if (!work.stopped.get() && downloads.store.owns(id, runToken)) { downloads.store.state(id, "failed", "Storage or media validation failed. Retry from Vyde."); notify(params, row, "Download needs attention in Vyde", false) }
+            }
           }
-          notify(params, current, "Processing audio", true)
-          val output = downloads.store.processed(current)
-          check(!output.exists() || output.delete()) { "Could not reset temporary audio." }
-          PlatformAudioProcessor.extractAudio(publish, output); publish = output
+          if (!retry) break
         }
-        MediaValidation.check(publish, data.optJSONObject("catalogue")?.optString("format") == "audio", data.optJSONObject("catalogue")?.optString("mimeType"))
-        java.io.FileOutputStream(publish, true).use { it.fd.sync() }
-        downloads.lock(row.name).withLockValue {
-          if (work.stopped.get() || !downloads.store.owns(id, current.run)) throw TransferStopped()
-          downloads.store.update(id, ContentValues().apply { put("status", "publishing"); put("outputSize", publish.length()) })
-          val target = downloads.store.output(current)
-          check(!target.exists()) { "A published output already exists." }
-          check(publish.renameTo(target)) { "Could not publish offline media." }
-          downloads.store.complete(id)
-        }
-        downloads.store.part(current).delete(); downloads.store.processed(current).delete()
-        notify(params, current, "Ready offline", false)
-      } catch (_: TransferStopped) {
-        // Pause/cancel/system-stop owns the persisted state. Never overwrite it.
-      } catch (error: SourceRequired) {
-        downloads.lock(row.name).withLockValue {
-          if (!work.stopped.get() && downloads.store.owns(id, runToken)) { downloads.store.state(id, "needs-source", "Media link refused or expired (HTTP ${error.status}). Open Vyde to refresh it."); notify(params, row, "Open Vyde to refresh the media link", false) }
-        }
-      } catch (error: NetworkFailure) {
-        downloads.lock(row.name).withLockValue {
-        if (!work.stopped.get() && downloads.store.owns(id, runToken)) {
-          val latest = downloads.store.row(id)
-          val failures = if ((latest?.checkpoint?.bytes ?: 0) > row.checkpoint.bytes) 1 else (latest?.failures ?: 0) + 1
-          retry = failures <= 6
-          downloads.store.update(id, ContentValues().apply {
-            put("failures", failures); put("status", if (retry) "retrying" else "failed")
-            put("error", if (retry) "Connection interrupted. Waiting to retry." else "Repeated connection failures. Tap Retry to continue.")
-            put("nextRetry", System.currentTimeMillis() + maxOf(error.retryAfterMs, minOf(300000L, 10000L * (1L shl minOf(failures - 1, 5)))))
-          })
-          notify(params, row, if (retry) "Waiting to retry" else "Tap Retry in Vyde", false)
-        }
-        }
-      } catch (_: Exception) {
-        downloads.lock(row.name).withLockValue {
-          if (!work.stopped.get() && downloads.store.owns(id, runToken)) { downloads.store.state(id, "failed", "Storage or media validation failed. Retry from Vyde."); notify(params, row, "Download needs attention in Vyde", false) }
-        }
+      } catch (_: InterruptedException) {
+        // Control operations persist their state before interrupting the worker.
+        retry = false
       } finally {
         work.thread = null; downloads.running.remove(id, work); work.done.countDown(); Thread.interrupted()
         if (!work.osStopped) main.post {

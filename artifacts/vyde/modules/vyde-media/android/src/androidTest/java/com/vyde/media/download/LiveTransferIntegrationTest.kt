@@ -84,7 +84,8 @@ class LiveTransferIntegrationTest {
       .put("total", row.checkpoint.total).put("failures", row.failures).put("nextRetry", row.nextRetry)
       .put("now", System.currentTimeMillis()).put("running", downloads.running[row.id] != null)
       .put("pendingJob", job != null).put("initialBackoff", job?.initialBackoffMillis)
-    val directory = File(context.filesDir, "integration-failures").apply { mkdirs() }
+    android.util.Log.e("VydeIntegration", snapshot.toString())
+    val directory = File(context.getExternalFilesDir(null), "integration-failures").apply { mkdirs() }
     val dump = instrumentation.uiAutomation.executeShellCommand("dumpsys jobscheduler")
     File(directory, "timeout-${row.id}.txt").writeText(snapshot.toString() + "\n" + ParcelFileDescriptor.AutoCloseInputStream(dump).bufferedReader().use { it.readText() })
     error("Transfer did not complete: ${row.status}; pendingJob=${job != null}; failures=${row.failures}")
@@ -103,6 +104,23 @@ class LiveTransferIntegrationTest {
     val resumed = requests.getJSONObject(1)
     assertTrue(resumed.getString("range").removePrefix("bytes=").removeSuffix("-").toLong() > 0)
     assertEquals("\"fixture-v1\"", resumed.getString("ifRange"))
+  }
+  @Test fun pauseDuringRetryWaitKeepsCheckpointAndCanResume() {
+    val transfer = start("drop")
+    val end = SystemClock.elapsedRealtime() + 30000
+    while (requireNotNull(downloads.store.row(transfer.id)).status != "retrying") {
+      check(SystemClock.elapsedRealtime() < end) { "Worker did not enter retry backoff" }
+      SystemClock.sleep(25)
+    }
+    assertNotNull(downloads.running[transfer.id])
+    downloads.pause(transfer.id)
+    val paused = requireNotNull(downloads.store.row(transfer.id))
+    assertEquals("paused", paused.status); assertNull(downloads.running[transfer.id])
+    assertTrue(paused.checkpoint.bytes > 0)
+    assertEquals(1, json("/state/${transfer.session}").getJSONArray("requests").length())
+    downloads.resume(transfer.id); complete(transfer)
+    val requests = json("/state/${transfer.session}").getJSONArray("requests")
+    assertEquals("bytes=${paused.checkpoint.bytes}-", requests.getJSONObject(1).getString("range"))
   }
   @Test fun liveWorkerPauseResumeUsesDurableOffset() {
     val transfer = start("slow"); val paused = pause(transfer)

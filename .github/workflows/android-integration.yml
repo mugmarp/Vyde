@@ -47,7 +47,7 @@ jobs:
         run: bash scripts/ci/prepare_android_test_tls.sh
       - name: Build instrumentation APK in CI
         working-directory: artifacts/vyde/android
-        run: ./gradlew :vyde-media:assembleDebugAndroidTest -PreactNativeArchitectures=x86_64 --no-daemon
+        run: ./gradlew :vyde-media:testDebugUnitTest :vyde-media:assembleDebugAndroidTest -PreactNativeArchitectures=x86_64 --no-daemon
       - name: Enable runner KVM access
         run: sudo chmod 666 /dev/kvm
       - name: Execute on Android 15
@@ -59,7 +59,7 @@ jobs:
           disable-animations: true
           working-directory: artifacts/vyde/android
           script: bash "$GITHUB_WORKSPACE/scripts/ci/run_android_integration.sh"
-      - name: Require both Android integration suites
+      - name: Require Android integration suites
         run: python3 scripts/ci/verify_android_integration.py
       - name: Preserve reports and build identity
         if: always()
@@ -74,5 +74,6 @@ jobs:
           path: |
             artifacts/vyde/modules/vyde-media/android/build/outputs/androidTest-results/
             artifacts/vyde/modules/vyde-media/android/build/reports/androidTests/
+            artifacts/vyde/modules/vyde-media/android/build/test-results/
             integration-evidence/
           retention-days: 14
