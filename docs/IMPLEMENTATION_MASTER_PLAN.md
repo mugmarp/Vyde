@@ -1,12 +1,16 @@
 # Vyde implementation master plan
 
-Updated: 2026-12-05 (Africa/Kampala)
+Updated: 2026-12-06 (Africa/Kampala)
 
 Status: CI build/signing and regression foundations are established. Playback/captions retain the owner-tested baseline; native download recovery and its audit fixes are implemented for CI/runtime qualification. The broader data, transport, processing, account and release phases remain partial. See [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) for commits and evidence. The GPL extractor candidate remains isolated; it has not replaced the default engine.
 
 Audit baseline: `3aa29843226feae89fae270b7822333fc08f7166` plus the three preserved local application corrections. See the [fresh systematic re-audit](SYSTEMATIC_REAUDIT_2026-11-20.md) for executed checks, seven reproduced defects, source findings, and limits.
 
 This is the current execution plan. It supersedes sequencing and unresolved product assumptions in [ANDROID_CONTINUATION_PLAN.md](ANDROID_CONTINUATION_PLAN.md). Earlier roadmap/audit documents remain historical context; their completion percentages do not establish acceptance under this plan.
+
+## Next execution order — 6 December 2026
+
+The [remaining-phase plan](REMAINING_PHASES_2026-12-06.md) reconciles this map with batch-24 evidence. Start with Android integration coverage in GitHub Actions, then production-resolver reliability, remaining download orchestration and processing/export capabilities. Continue playback, data/discovery, Google read/write sync and release qualification against their existing contracts. The four completed audit-fix phases were a repair batch, not completion of this entire phase map. No new runtime result is claimed by this documentation update.
 
 ## Download implementation checkpoint — 5 December 2026
 
@@ -113,17 +117,17 @@ React screens issue commands and subscribe to state. They do not own downloads, 
 
 | Phase | Result | Requires | Status |
 | --- | --- | --- | --- |
-| 00 | Reproducible build and truthful baseline | Current audit | In progress; local checks pass, APK/device gate pending |
-| 01 | Containment of reproduced correctness defects | 00 | Implemented regression fixes; native/restart acceptance pending |
+| 00 | Reproducible build and truthful baseline | Current audit | CI builds/signing/provenance verified; original hardware acceptance remains open |
+| 01 | Containment of reproduced correctness defects | 00 | Containment and follow-up audit fixes implemented/tested; Android integration/restart gates open |
 | 02 | Extractor/player/processing/auth feasibility decisions | 00; can investigate during 01 | In progress; [source evaluation](decisions/ADR-001_MEDIA_ENGINE_EVALUATION.md), device comparison pending |
-| 03 | Reliable local data and job foundations | 01 | In progress; versioned transactional migration foundation, broader repositories/jobs pending |
-| 04 | Maintainable media resolver and transport support | 02 | Planned |
-| 05 | Complete Android playback, live and captions | 03/04 | Planned |
-| 06 | Durable download transfer engine | 03/04 | Planned |
-| 07 | Processing, validated offline assets and export | 05/06; processing decision from 02 | Planned |
-| 08 | Complete discovery, subscriptions feed and library UX | 03/04 | Planned |
-| 09 | Google read/write subscriptions and playlists | 02 auth proof and 03 | Planned |
-| 10 | First Android release and distribution | 05–09 and release gates | Planned |
+| 03 | Reliable local data and job foundations | 01 | Transactional migration and native job journal implemented in part; broader repositories/sync modeling pending |
+| 04 | Maintainable media resolver and transport support | 02 | Existing resolver repaired; production-adapter reliability corpus, challenge/transport coverage and engine comparison pending |
+| 05 | Complete Android playback, live and captions | 03/04 | Foreground playback/captions implemented with owner-reported Waydroid success; full media-session/live/HD acceptance open |
+| 06 | Durable download transfer engine | 03/04 | Native journal/HTTP recovery and audit fixes CI-verified; integration, background source refresh, concurrency and segmented transports pending |
+| 07 | Processing, validated offline assets and export | 05/06; processing decision from 02 | AAC demux, structural validation and guarded sharing implemented; HD merge, MP3, direct export and runtime acceptance pending |
+| 08 | Complete discovery, subscriptions feed and library UX | 03/04 | Existing screens/local library partially implemented; feed, paging, organization, offline metadata and UX qualification remain |
+| 09 | Google read/write subscriptions and playlists | 02 auth proof and 03 | Account scaffolding exists; end-to-end read/write sync milestone not accepted |
+| 10 | First Android release and distribution | 05–09 and release gates | Signed CI APKs verified; upgrade, F-Droid recipe and full release qualification pending |
 | 11 | Expanded capabilities and ongoing extractor operations | Stable Android core | Planned |
 | 12 | iOS adapter and acceptance programme | Android stability plus iOS access | Planned |
 
