@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-06",
+  "sourceCommit": "5b03f59c85d4a6871d02f91f8474a0a668522dbe",
+  "integrationRun": 47644349137,
+  "job": 146066834162,
+  "attempt": 1,
+  "status": "success",
+  "artifact": 15985347794,
+  "platform": "Android 15/API 35 x86_64 CI emulator",
+  "downloadedAndInspected": true,
+  "instrumentationTests": 18,
+  "jvmTests": 25,
+  "hostControlledScenarios": 1,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "pythonGateTests": 4,
+  "fixtureServerTests": 5,
+  "processRecovery": {
+    "status": "passed",
+    "signal": "SIGKILL",
+    "oldPidGone": true,
+    "before": {
+      "id": 1,
+      "session": "6d02bf08-1b47-4cd6-a0a6-84648480bb57",
+      "expectedSha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+      "initialPid": 2489,
+      "pid": 2489,
+      "status": "downloading",
+      "bytes": 286720,
+      "total": 2097196
+    },
+    "after": {
+      "id": 1,
+      "session": "6d02bf08-1b47-4cd6-a0a6-84648480bb57",
+      "expectedSha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+      "initialPid": 2489,
+      "reopenedBytes": 286720,
+      "pid": 2590,
+      "status": "completed",
+      "bytes": 2097196,
+      "total": 2097196,
+      "sha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+      "mediaValidated": true,
+      "partRemoved": true,
+      "requests": [
+        {
+          "range": null,
+          "ifRange": null
+        },
+        {
+          "range": "bytes=286720-",
+          "ifRange": "\"fixture-v1\""
+        }
+      ]
+    },
+    "scope": "Actual process kill; explicit foreground pause/resume; not automatic restart, reboot or force-stop"
+  },
+  "actionsMigration": {
+    "commit": "80befaa7fcc4f13782edbde3b5840e6bb76e25ac",
+    "verificationRun": 47644220805,
+    "job": 146065316055,
+    "status": "success",
+    "annotations": [],
+    "deprecatedMessagesAbsentInBothJobLogs": true,
+    "currentRunAnnotations": [],
+    "versions": {
+      "actions/checkout": "v5",
+      "actions/setup-node": "v6",
+      "actions/setup-java": "v5",
+      "actions/upload-artifact": "v6",
+      "gradle/actions/setup-gradle": "v5",
+      "pnpm/action-setup": "v5"
+    },
+    "applicationNodeVersion": 22,
+    "javaVersion": 17
+  },
+  "notEstablished": [
+    "automatic recovery without foreground intervention",
+    "OS onStopJob/requeue execution",
+    "long-delay/exhausted-budget rescheduling",
+    "reboot or user force-stop recovery",
+    "real network-interface loss/switching",
+    "notification denial",
+    "live YouTube extraction or playback",
+    "audible output and independent export",
+    "physical hardware acceptance"
+  ],
+  "phaseComplete": false
+}

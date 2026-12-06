@@ -74,3 +74,15 @@ The first two live runs failed the automatic retry case: `jobFinished(true)` was
 ## Verified live-transfer execution
 
 Source `19424664f97eb324d96be7815ad10202e2a788c6`, [run 47643243433](https://github.com/mugmarp/Vyde/actions/runs/47643243433), passed 18 connected cases and 25 JVM cases. Artifact [15984499888](https://github.com/mugmarp/Vyde/actions/runs/47643243433/artifacts/15984499888) was downloaded and inspected. Both dropped-body cases resumed at byte 1,048,598 with the original strong ETag and produced byte-exact validated media. The two automatic-recovery cases finished in about 15.7 seconds each. Long-delay/exhausted-budget scheduler recovery remains an explicit unverified scenario; bounded short retries do not close it. See [machine evidence](../audit-evidence/2026-12-06-batch27.json).
+
+
+## Host-controlled process-death recovery
+
+Source `5b03f59` adds a separate host-controlled scenario after all connected tests. `android_process_recovery.py` requires Actions, an emulator serial and qemu. It installs only the library test APK, grants its notification permission, and opens a test-only foreground harness. The harness starts the actual production HTTPS worker and reports durable progress.
+
+The host confirms a positive checkpoint and PID, sends SIGKILL as the test package UID, and verifies that PID disappears. A new foreground process reopens the SQLite row and explicitly pauses/resumes it. The gate requires distinct PIDs, retained checkpoint bytes, Range/If-Range resume, full-file SHA-256, Android media validation and removal of the partial file. Results are archived as `process-recovery.json` alongside connected XML and source identity. A failed or absent host scenario cannot be hidden behind passing instrumentation XML.
+
+This tests explicit foreground recovery after actual process death. It does not establish automatic OS relaunch, reboot, user force-stop, denied notifications or long-delay rescheduling. The cleanup force-stop occurs only after successful checks and is not a force-stop acceptance test. The harness activity exists only in the disposable test APK; the production UI and manifest are unchanged. No local emulator or phone commands run.
+
+
+Verified process-death execution: [run 47644349137](https://github.com/mugmarp/Vyde/actions/runs/47644349137), source `5b03f59`, artifact **15985347794**. Downloaded JSON records PID 2489 → 2590, checkpoint 286,720 preserved on reopen, matching Range/If-Range and a validated byte-exact completed output. The same run passed all 18 connected and 25 JVM tests; its annotations are empty and neither reported action-deprecation message occurs in the downloaded job logs. This result closes explicit foreground recovery after SIGKILL only; the exclusions above remain.
