@@ -7,6 +7,8 @@ on:
       - 'artifacts/vyde/modules/vyde-media/android/**'
       - '.github/workflows/android-integration.yml'
       - 'scripts/ci/verify_android_integration.py'
+      - 'scripts/ci/run_android_integration.sh'
+      - 'scripts/ci/test_verify_android_integration.py'
 permissions:
   contents: read
 concurrency:
@@ -38,7 +40,7 @@ jobs:
         run: pnpm exec expo prebuild --platform android --no-install
       - name: Build instrumentation APK in CI
         working-directory: artifacts/vyde/android
-        run: ./gradlew :vyde-media:assembleDebugAndroidTest --no-daemon
+        run: ./gradlew :vyde-media:assembleDebugAndroidTest -PreactNativeArchitectures=x86_64 --no-daemon
       - name: Enable runner KVM access
         run: sudo chmod 666 /dev/kvm
       - name: Execute on Android 15
@@ -49,8 +51,8 @@ jobs:
           target: default
           disable-animations: true
           working-directory: artifacts/vyde/android
-          script: ./gradlew :vyde-media:connectedDebugAndroidTest --no-daemon
-      - name: Require eight successful Android integration cases
+          script: bash "$GITHUB_WORKSPACE/scripts/ci/run_android_integration.sh"
+      - name: Require both Android integration suites
         run: python3 scripts/ci/verify_android_integration.py
       - name: Preserve reports and build identity
         if: always()
@@ -61,7 +63,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: vyde-android-integration
+          name: vyde-android-integration-${{ github.run_attempt }}
           path: |
             artifacts/vyde/modules/vyde-media/android/build/outputs/androidTest-results/
             artifacts/vyde/modules/vyde-media/android/build/reports/androidTests/

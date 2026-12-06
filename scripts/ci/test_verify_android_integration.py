@@ -7,20 +7,20 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name('verify_android_integration.py').resolve()
 
 class ReportGateTest(unittest.TestCase):
-    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False):
+    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False, worker_count=4):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'artifacts/vyde/modules/vyde-media/android/build/outputs/androidTest-results/connected'
             root.mkdir(parents=True)
             if not missing:
-                cases = ''.join(f'<testcase classname="{classname}" name="case{i}">{marker if i == 0 else ""}</testcase>' for i in range(count))
+                cases = ''.join(f'<testcase classname="{cls}" name="case{i}">{marker if i == 0 else ""}</testcase>' for cls, size in [(classname, count), ('com.vyde.media.download.WorkerAndAudioIntegrationTest', worker_count)] for i in range(size))
                 (root / 'TEST-results.xml').write_text(f'<testsuite>{cases}</testsuite>')
             return subprocess.run([sys.executable, str(SCRIPT)], cwd=directory, capture_output=True, text=True)
 
-    def test_eight_real_cases_pass(self):
+    def test_both_complete_suites_pass(self):
         self.assertEqual(self.run_gate().returncode, 0)
 
     def test_missing_short_or_wrong_suite_fails(self):
-        for options in [dict(missing=True), dict(count=7), dict(classname='OtherTest')]:
+        for options in [dict(missing=True), dict(count=7), dict(classname='OtherTest'), dict(worker_count=0), dict(worker_count=3)]:
             with self.subTest(options=options):
                 self.assertNotEqual(self.run_gate(**options).returncode, 0)
 
