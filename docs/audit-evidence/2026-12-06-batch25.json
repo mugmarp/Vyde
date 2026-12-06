@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-06",
+  "sourceCommit": "ecefbd4e7650cf65f3eaefd7fba8300b81417299",
+  "integrationRun": 47637834416,
+  "successfulAttempt": 2,
+  "job": 146046434597,
+  "status": "success",
+  "artifact": 15982679522,
+  "platform": "Android 15/API 35 x86_64 CI emulator",
+  "xmlDownloadedAndInspected": true,
+  "suite": "com.vyde.media.download.DownloadIntegrationTest",
+  "tests": 8,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "initialAttempt": {
+    "result": "failure before Android execution",
+    "cause": "Maven Central HTTP 429 fetching listenablefuture:1.0",
+    "artifactWithoutTestResults": 15982802609
+  },
+  "nodeTests": 342,
+  "pythonReportGateTests": 3,
+  "normalCiRun": 47637834388,
+  "normalApkPackaging": "pending at checkpoint",
+  "tested": [
+    "SQLite close/reopen",
+    "generation ownership",
+    "late checkpoint after row deletion",
+    "persisted reset epoch and stale enqueue",
+    "invalid publication isolation with actual Android MediaExtractor/WAV",
+    "queued publication recovery",
+    "direct Pause ownership",
+    "owned final/intermediate cleanup"
+  ],
+  "notEstablished": [
+    "actual scheduled JobService execution",
+    "AAC processing",
+    "actual process death/reboot/force-stop",
+    "Android live HTTP interruption",
+    "notification permission behavior",
+    "audible playback",
+    "export receipt",
+    "physical Samsung acceptance"
+  ],
+  "phaseComplete": false
+}

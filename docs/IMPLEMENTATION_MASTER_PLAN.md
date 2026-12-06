@@ -10,7 +10,7 @@ This is the current execution plan. It supersedes sequencing and unresolved prod
 
 ## Next execution order — 6 December 2026
 
-The [remaining-phase plan](REMAINING_PHASES_2026-12-06.md) reconciles this map with batch-24 evidence. Start with Android integration coverage in GitHub Actions, then production-resolver reliability, remaining download orchestration and processing/export capabilities. Continue playback, data/discovery, Google read/write sync and release qualification against their existing contracts. The four completed audit-fix phases were a repair batch, not completion of this entire phase map. No new runtime result is claimed by this documentation update.
+The [remaining-phase plan](REMAINING_PHASES_2026-12-06.md) reconciles this map with batch-24 evidence. Eight real Android SQLite/facade/media-validation cases now pass in GitHub Actions; scheduled-worker, AAC and lifecycle integration remain open. Continue that coverage, then production-resolver reliability, remaining download orchestration and processing/export capabilities. Continue playback, data/discovery, Google read/write sync and release qualification against their existing contracts. The four completed audit-fix phases were a repair batch, not completion of this entire phase map. No new runtime result is claimed by this documentation update.
 
 ## Download implementation checkpoint — 5 December 2026
 

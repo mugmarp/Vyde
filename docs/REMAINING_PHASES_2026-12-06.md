@@ -8,12 +8,12 @@ Batch 24's four audit-fix phases are implemented and pushed. Actions run [475282
 
 Native downloads have a SQLite journal, checkpointed HTTP transfer, guarded resume/retry, publication recovery, fresh foreground source refresh and corrected Library/export ownership. This does not establish Android process-death/reboot behavior or a fully qualified download feature. The advisory candidate probe still failed under its non-blocking policy; green packaging is not media reliability evidence.
 
-## 1. Android integration coverage in CI — immediate next phase
+## 1. Android integration coverage in CI — in progress
 
 Master-plan references: 03, 06, 07, 10.
 
-- Add an Android integration-test target and GitHub Actions execution; keep all Android builds in Actions.
-- Exercise the actual SQLite journal and native facade, rather than only the shared recovery helper with fake callbacks.
+- First slice implemented and verified: eight instrumentation cases passed on API-35 in Actions run 47637834416, attempt 2. See [coverage and exclusions](testing/ANDROID_INTEGRATION_CI.md). All Android builds remain in Actions.
+- Actual SQLite/native facade and Android MediaExtractor coverage now exists; extend it to worker execution and AAC processing.
 - Test reopening the journal, invalid publication beside a healthy completion, claim ownership, reset/delete races, late enqueue and recovery after partial failure.
 - Exercise worker scheduling/control and Android media validation/AAC processing with deterministic media and a controlled server. Archive test reports and failure diagnostics.
 - Separate ordinary process recreation, OS job stop/requeue, reboot and user force-stop. Do not label a simulated callback as a real process-death test.
