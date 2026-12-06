@@ -2,6 +2,9 @@ package com.vyde.media.download
 
 import android.Manifest
 import android.app.Activity
+import android.app.job.JobScheduler
+import android.os.ParcelFileDescriptor
+import java.io.File
 import android.content.Intent
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -74,7 +77,17 @@ class LiveTransferIntegrationTest {
       check(row.status !in listOf("failed", "paused", "needs-source")) { "Transfer stopped: ${row.status}: ${row.error}" }
       SystemClock.sleep(50)
     }
-    error("Transfer did not complete: ${downloads.store.row(transfer.id)?.status}")
+    val row = requireNotNull(downloads.store.row(transfer.id))
+    val scheduler = context.getSystemService(JobScheduler::class.java).forNamespace("vyde-downloads")
+    val job = scheduler.getPendingJob(710000 + transfer.id)
+    val snapshot = JSONObject().put("id", row.id).put("status", row.status).put("bytes", row.checkpoint.bytes)
+      .put("total", row.checkpoint.total).put("failures", row.failures).put("nextRetry", row.nextRetry)
+      .put("now", System.currentTimeMillis()).put("running", downloads.running[row.id] != null)
+      .put("pendingJob", job != null).put("initialBackoff", job?.initialBackoffMillis)
+    val directory = File(context.filesDir, "integration-failures").apply { mkdirs() }
+    val dump = instrumentation.uiAutomation.executeShellCommand("dumpsys jobscheduler")
+    File(directory, "timeout-${row.id}.txt").writeText(snapshot.toString() + "\n" + ParcelFileDescriptor.AutoCloseInputStream(dump).bufferedReader().use { it.readText() })
+    error("Transfer did not complete: ${row.status}; pendingJob=${job != null}; failures=${row.failures}")
   }
   private fun pause(transfer: Transfer): DownloadRow {
     checkpoint(transfer.id); downloads.pause(transfer.id)

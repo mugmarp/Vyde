@@ -110,7 +110,10 @@ class NativeDownloadService : JobService() {
         }
       } finally {
         work.thread = null; downloads.running.remove(id, work); work.done.countDown(); Thread.interrupted()
-        if (!work.osStopped) main.post { jobFinished(params, retry) }
+        if (!work.osStopped) main.post {
+          android.util.Log.i("VydeDownload", "job=$id wantsReschedule=$retry")
+          jobFinished(params, retry)
+        }
       }
     }
     return true

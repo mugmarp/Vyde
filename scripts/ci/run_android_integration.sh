@@ -10,6 +10,7 @@ collect() {
   trap - EXIT
   timeout 10s adb logcat -d -v threadtime > "$evidence_dir/logcat.txt" 2>&1 || true
   timeout 10s adb shell dumpsys jobscheduler > "$evidence_dir/jobscheduler.txt" 2>&1 || true
+  timeout 10s adb exec-out run-as com.vyde.media.test tar -cf - files/integration-failures > "$evidence_dir/pre-cleanup-failures.tar" 2> "$evidence_dir/pre-cleanup-capture.txt" || true
   kill "$fixture_pid" 2>/dev/null || true
   wait "$fixture_pid" 2>/dev/null || true
   exit "$result"
