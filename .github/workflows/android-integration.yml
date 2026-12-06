@@ -9,6 +9,9 @@ on:
       - 'scripts/ci/verify_android_integration.py'
       - 'scripts/ci/run_android_integration.sh'
       - 'scripts/ci/test_verify_android_integration.py'
+      - 'scripts/ci/download_fixture_server.py'
+      - 'scripts/ci/prepare_android_test_tls.sh'
+      - 'scripts/ci/test_download_fixture_server.py'
 permissions:
   contents: read
 concurrency:
@@ -35,9 +38,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Test report gate
         run: python3 -m unittest discover -s scripts/ci -p test_verify_android_integration.py
+      - name: Test controlled fixture server
+        run: python3 -m unittest discover -s scripts/ci -p test_download_fixture_server.py
       - name: Prepare Android project
         working-directory: artifacts/vyde
         run: pnpm exec expo prebuild --platform android --no-install
+      - name: Prepare disposable HTTPS test identity
+        run: bash scripts/ci/prepare_android_test_tls.sh
       - name: Build instrumentation APK in CI
         working-directory: artifacts/vyde/android
         run: ./gradlew :vyde-media:assembleDebugAndroidTest -PreactNativeArchitectures=x86_64 --no-daemon

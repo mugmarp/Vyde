@@ -1,0 +1,118 @@
+package com.vyde.media.download
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.security.MessageDigest
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+@RunWith(AndroidJUnit4::class)
+class LiveTransferIntegrationTest {
+  private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+  private val context get() = instrumentation.targetContext
+  private lateinit var downloads: NativeDownloads
+  private var activity: Activity? = null
+  private val client = OkHttpClient.Builder().readTimeout(5, TimeUnit.SECONDS).build()
+  private val base = "https://10.0.2.2:9443"
+  @Before fun setup() {
+    check(context.packageName == "com.vyde.media.test")
+    downloads = NativeDownloads.get(context); downloads.clearAll()
+    instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+    activity = instrumentation.startActivitySync(Intent(context, WorkerHarnessActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    instrumentation.waitForIdleSync()
+    assertTrue((activity as WorkerHarnessActivity).drawn.await(10, TimeUnit.SECONDS))
+  }
+  @After fun cleanup() {
+    try { if (::downloads.isInitialized) downloads.clearAll() }
+    finally { activity?.let { current -> instrumentation.runOnMainSync { current.finish() } }; client.connectionPool.evictAll(); client.dispatcher.executorService.shutdown() }
+  }
+  private fun json(path: String): JSONObject = client.newCall(Request.Builder().url(base + path).build()).execute().use { response ->
+    check(response.isSuccessful); JSONObject(requireNotNull(response.body).string())
+  }
+  private data class Transfer(val id: Int, val session: String, val expected: String)
+  private fun start(mode: String): Transfer {
+    val info = json("/info"); val session = UUID.randomUUID().toString()
+    val result = downloads.enqueue(mapOf<String, Any?>(
+      "videoId" to "abcdefghijk", "fileName" to "$mode-$session.wav", "uri" to "$base/media/$mode/$session",
+      "expectedBytes" to info.getLong("size"), "expectedMimeType" to "audio/wav",
+      "catalogue" to mapOf("title" to "Live HTTPS fixture", "format" to "audio")
+    ), downloads.epoch())
+    return Transfer((result["id"] as Number).toInt(), session, info.getString(if (mode == "change") "shaV2" else "shaV1"))
+  }
+  private fun checkpoint(id: Int): DownloadRow {
+    val end = SystemClock.elapsedRealtime() + 30000
+    while (SystemClock.elapsedRealtime() < end) {
+      val row = requireNotNull(downloads.store.row(id))
+      if (row.status == "downloading" && row.checkpoint.bytes in 1 until row.checkpoint.total) return row
+      check(row.status !in listOf("failed", "paused", "needs-source", "completed")) { "No live checkpoint: ${row.status}: ${row.error}" }
+      SystemClock.sleep(25)
+    }
+    error("No durable live checkpoint")
+  }
+  private fun complete(transfer: Transfer): DownloadRow {
+    val end = SystemClock.elapsedRealtime() + 90000
+    while (SystemClock.elapsedRealtime() < end) {
+      val row = requireNotNull(downloads.store.row(transfer.id))
+      if (row.status == "completed" && downloads.running[row.id] == null) {
+        val output = downloads.store.output(row)
+        val hash = output.inputStream().use { input -> val digest = MessageDigest.getInstance("SHA-256"); val buffer = ByteArray(65536); while (true) { val size = input.read(buffer); if (size < 0) break; digest.update(buffer, 0, size) }; digest.digest().joinToString("") { "%02x".format(it) } }
+        assertEquals(transfer.expected, hash); MediaValidation.check(output, true)
+        assertFalse(downloads.store.part(row).exists()); return row
+      }
+      check(row.status !in listOf("failed", "paused", "needs-source")) { "Transfer stopped: ${row.status}: ${row.error}" }
+      SystemClock.sleep(50)
+    }
+    error("Transfer did not complete: ${downloads.store.row(transfer.id)?.status}")
+  }
+  private fun pause(transfer: Transfer): DownloadRow {
+    checkpoint(transfer.id); downloads.pause(transfer.id)
+    val paused = requireNotNull(downloads.store.row(transfer.id))
+    assertEquals("paused", paused.status); assertNull(downloads.running[transfer.id])
+    assertFalse(downloads.store.output(paused).exists()); assertTrue(paused.checkpoint.bytes > 0)
+    return paused
+  }
+  @Test fun interruptedHttpsBodyRetriesWithValidatedRange() {
+    val transfer = start("drop"); complete(transfer)
+    val requests = json("/state/${transfer.session}").getJSONArray("requests")
+    assertTrue(requests.length() >= 2); assertTrue(requests.getJSONObject(0).isNull("range"))
+    val resumed = requests.getJSONObject(1)
+    assertTrue(resumed.getString("range").removePrefix("bytes=").removeSuffix("-").toLong() > 0)
+    assertEquals("\"fixture-v1\"", resumed.getString("ifRange"))
+  }
+  @Test fun liveWorkerPauseResumeUsesDurableOffset() {
+    val transfer = start("slow"); val paused = pause(transfer)
+    downloads.resume(transfer.id); complete(transfer)
+    val requests = json("/state/${transfer.session}").getJSONArray("requests")
+    assertEquals("bytes=${paused.checkpoint.bytes}-", requests.getJSONObject(1).getString("range"))
+    assertEquals("\"fixture-v1\"", requests.getJSONObject(1).getString("ifRange"))
+  }
+  @Test fun ignoredRangeRestartsWithoutAppendingFullBody() {
+    val transfer = start("ignore"); pause(transfer); downloads.resume(transfer.id); complete(transfer)
+    assertTrue(json("/state/${transfer.session}").getJSONArray("requests").getJSONObject(1).getString("range").startsWith("bytes="))
+  }
+  @Test fun changedEntityCannotMixOldAndNewBytes() {
+    val transfer = start("change"); pause(transfer); downloads.resume(transfer.id); complete(transfer)
+    val requests = json("/state/${transfer.session}").getJSONArray("requests")
+    assertTrue(requests.length() >= 3); assertFalse(requests.getJSONObject(1).isNull("range"))
+    assertTrue(requests.getJSONObject(2).isNull("range"))
+  }
+  @Test fun removeStopsLiveWorkerAndDeletesOwnedFiles() {
+    val transfer = start("slow"); val row = checkpoint(transfer.id)
+    downloads.remove(row.name)
+    assertNull(downloads.store.row(row.id)); assertNull(downloads.running[row.id])
+    assertFalse(downloads.store.part(row).exists()); assertFalse(downloads.store.processed(row).exists()); assertFalse(downloads.store.output(row).exists())
+    assertFalse(downloads.list().any { it["id"] == row.id })
+  }
+}

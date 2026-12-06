@@ -8,7 +8,8 @@ for path in root.rglob("*.xml"):
     document = ET.parse(path).getroot()
     suites.extend([document] if document.tag == "testsuite" else document.findall("testsuite"))
 required = {"com.vyde.media.download.DownloadIntegrationTest": 8,
-            "com.vyde.media.download.WorkerAndAudioIntegrationTest": 4}
+            "com.vyde.media.download.WorkerAndAudioIntegrationTest": 4,
+            "com.vyde.media.download.LiveTransferIntegrationTest": 5}
 total = 0
 for classname, minimum in required.items():
     cases = [case for suite in suites for case in suite.findall("testcase") if case.get("classname") == classname]

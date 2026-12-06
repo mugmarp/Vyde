@@ -53,3 +53,6 @@ artifacts/vyde/modules/vyde-media/diagnostic-libs/
 
 # Python regression harness caches
 __pycache__/
+
+# Ephemeral CI-only test certificate; private key stays under RUNNER_TEMP.
+artifacts/vyde/modules/vyde-media/android/src/androidTest/res/raw/vyde_test_ca.crt
