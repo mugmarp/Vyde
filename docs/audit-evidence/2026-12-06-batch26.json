@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-06",
+  "sourceCommit": "46fce8e0a4b2907d8f6f666f10001a26487adc22",
+  "integrationRun": 47639392391,
+  "job": 146050027652,
+  "attempt": 1,
+  "status": "success",
+  "artifact": 15983049114,
+  "platform": "Android 15/API 35 x86_64 CI emulator",
+  "xmlDownloadedAndInspected": true,
+  "tests": 12,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "suites": {
+    "DownloadIntegrationTest": 8,
+    "WorkerAndAudioIntegrationTest": 4
+  },
+  "newCases": [
+    "aacDemuxPreservesEncodedSamplesAndTiming",
+    "interruptedAacProcessingRemovesItsPartialOutput",
+    "scheduledWorkerProcessesCheckpointedAacAndPublishesValidatedOutput",
+    "scheduledWorkerRejectsInvalidCachedInputWithoutPublishing"
+  ],
+  "diagnostics": [
+    "source-commit.txt",
+    "logcat.txt",
+    "jobscheduler.txt"
+  ],
+  "nodeTests": 342,
+  "pythonGateTests": 3,
+  "normalCiRun": 47639392266,
+  "normalCiStatusAtCheckpoint": "pending",
+  "scope": "Real scheduled processing/finalization of complete cached input and direct AAC demux with synthesized audio-only MP4",
+  "notEstablished": [
+    "live HTTP transfer on Android",
+    "network drop/range resume on actual worker",
+    "notification denial or notification controls",
+    "mid-conversion cancellation",
+    "mixed A/V source demux",
+    "actual process death/reboot/force-stop",
+    "audible playback",
+    "export receipt",
+    "physical hardware acceptance"
+  ],
+  "phaseComplete": false
+}
