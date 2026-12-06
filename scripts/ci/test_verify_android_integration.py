@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import tempfile
@@ -7,13 +8,24 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name('verify_android_integration.py').resolve()
 
 class ReportGateTest(unittest.TestCase):
-    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False, worker_count=4, live_count=6):
+    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False, worker_count=4, live_count=6, recovery_override=None, missing_recovery=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'artifacts/vyde/modules/vyde-media/android/build/outputs/androidTest-results/connected'
             root.mkdir(parents=True)
             if not missing:
                 cases = ''.join(f'<testcase classname="{cls}" name="case{i}">{marker if i == 0 else ""}</testcase>' for cls, size in [(classname, count), ('com.vyde.media.download.WorkerAndAudioIntegrationTest', worker_count), ('com.vyde.media.download.LiveTransferIntegrationTest', live_count)] for i in range(size))
                 (root / 'TEST-results.xml').write_text(f'<testsuite>{cases}</testsuite>')
+            evidence = Path(directory) / 'integration-evidence'
+            evidence.mkdir()
+            recovery = {"status": "passed", "signal": "SIGKILL", "oldPidGone": True,
+                        "before": {"pid": 100, "bytes": 300, "expectedSha256": "expected"},
+                        "after": {"pid": 200, "initialPid": 100, "reopenedBytes": 300,
+                                  "status": "completed", "mediaValidated": True, "partRemoved": True,
+                                  "sha256": "expected", "requests": [{"range": None}, {"range": "bytes=300-", "ifRange": '\"fixture-v1\"'}]}}
+            if recovery_override:
+                recovery_override(recovery)
+            if not missing_recovery:
+                (evidence / 'process-recovery.json').write_text(json.dumps(recovery))
             return subprocess.run([sys.executable, str(SCRIPT)], cwd=directory, capture_output=True, text=True)
 
     def test_both_complete_suites_pass(self):
@@ -28,3 +40,11 @@ class ReportGateTest(unittest.TestCase):
         for marker in ['<failure/>', '<error/>', '<skipped/>']:
             with self.subTest(marker=marker):
                 self.assertNotEqual(self.run_gate(marker=marker).returncode, 0)
+
+    def test_missing_or_invalid_process_recovery_fails(self):
+        self.assertNotEqual(self.run_gate(missing_recovery=True).returncode, 0)
+        for section, key, value in [("before", "bytes", 0), ("after", "pid", 100),
+                                    ("after", "sha256", "wrong"), ("after", "requests", []),
+                                    ("after", "mediaValidated", False), ("after", "partRemoved", False)]:
+            with self.subTest(section=section, key=key):
+                self.assertNotEqual(self.run_gate(recovery_override=lambda r: r[section].update({key: value})).returncode, 0)

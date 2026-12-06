@@ -1,0 +1,81 @@
+"""CI-emulator-only real SIGKILL, followed by explicit foreground resume."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import time
+
+PACKAGE = 'com.vyde.media.test'
+ACTIVITY = f'{PACKAGE}/com.vyde.media.download.ProcessRecoveryHarnessActivity'
+
+
+def adb(*args):
+    result = subprocess.run(['adb', *args], capture_output=True, text=True, timeout=20)
+    if result.returncode:
+        raise RuntimeError(f'adb {args[:3]} failed: {result.stdout} {result.stderr}')
+    return result.stdout.strip()
+
+
+def snapshot():
+    result = subprocess.run(['adb', 'exec-out', 'run-as', PACKAGE, 'cat', 'files/process-recovery.json'],
+                            capture_output=True, text=True, timeout=10)
+    try:
+        state = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        return {}
+    if state.get('status') == 'error':
+        raise RuntimeError(state['error'])
+    return state
+
+
+def wait_for(predicate, seconds):
+    end = time.monotonic() + seconds
+    last = {}
+    while time.monotonic() < end:
+        last = snapshot()
+        if predicate(last):
+            return last
+        time.sleep(.1)
+    raise RuntimeError(f'Recovery condition timed out: {last}')
+
+
+def main():
+    # This script must never target a local phone or the production package.
+    assert os.environ.get('GITHUB_ACTIONS') == 'true'
+    assert adb('get-serialno').startswith('emulator-')
+    assert adb('shell', 'getprop', 'ro.kernel.qemu') == '1'
+    root = Path(os.environ['GITHUB_WORKSPACE'])
+    apks = list((root / 'artifacts/vyde/modules/vyde-media/android/build/outputs/apk/androidTest').rglob('*.apk'))
+    assert len(apks) == 1, f'Expected one test APK, found {apks}'
+    adb('install', '-t', '-r', str(apks[0]))
+    adb('shell', 'pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS')
+    adb('shell', 'am', 'start', '-W', '-n', ACTIVITY, '--es', 'command', 'start')
+    before = wait_for(lambda s: s.get('status') == 'downloading' and 262144 <= s.get('bytes', 0) < s.get('total', 0), 30)
+    pid = before['pid']
+    assert isinstance(pid, int) and pid > 1
+    assert str(pid) in adb('shell', 'pidof', PACKAGE).split()
+    adb('shell', 'run-as', PACKAGE, '/system/bin/kill', '-9', str(pid))
+    end = time.monotonic() + 10
+    while time.monotonic() < end:
+        result = subprocess.run(['adb', 'shell', 'pidof', PACKAGE], capture_output=True, text=True, timeout=10)
+        if str(pid) not in result.stdout.split():
+            break
+        time.sleep(.1)
+    else:
+        raise RuntimeError('Original process survived SIGKILL')
+    adb('shell', 'am', 'start', '-W', '-n', ACTIVITY, '--es', 'command', 'recover')
+    after = wait_for(lambda s: s.get('status') == 'completed' and s.get('mediaValidated') is True, 100)
+    assert after['pid'] != pid and after['initialPid'] == pid
+    assert after['reopenedBytes'] >= before['bytes'] > 0
+    assert after['sha256'] == before['expectedSha256']
+    resumed = [r for r in after['requests'][1:] if r.get('range')]
+    assert resumed and any(int(r['range'][6:-1]) >= before['bytes'] and r['ifRange'] == '"fixture-v1"' for r in resumed)
+    result = {'status': 'passed', 'signal': 'SIGKILL', 'oldPidGone': True, 'before': before, 'after': after,
+              'scope': 'Actual process kill; explicit foreground pause/resume; not automatic restart, reboot or force-stop'}
+    (root / 'integration-evidence/process-recovery.json').write_text(json.dumps(result, indent=2) + '\n')
+    adb('shell', 'am', 'force-stop', PACKAGE)  # Isolated target cleanup only, not an acceptance claim.
+    print(f"Verified real process recreation: {pid} -> {after['pid']}; checkpoint {before['bytes']}; validated SHA-256")
+
+
+if __name__ == '__main__':
+    main()

@@ -12,6 +12,7 @@ on:
       - 'scripts/ci/download_fixture_server.py'
       - 'scripts/ci/prepare_android_test_tls.sh'
       - 'scripts/ci/test_download_fixture_server.py'
+      - 'scripts/ci/android_process_recovery.py'
 permissions:
   contents: read
 concurrency:

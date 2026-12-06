@@ -24,3 +24,4 @@ done
 curl --silent --fail --cacert "$RUNNER_TEMP/vyde-test-tls/server.crt" --resolve 10.0.2.2:9443:127.0.0.1 --noproxy '*' https://10.0.2.2:9443/state/health > /dev/null
 adb logcat -c
 ./gradlew :vyde-media:connectedDebugAndroidTest -PreactNativeArchitectures=x86_64 --no-daemon
+python3 "$repo_root/scripts/ci/android_process_recovery.py"
