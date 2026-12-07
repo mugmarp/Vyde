@@ -42,13 +42,14 @@ class ProcessRecoveryHarnessActivity : Activity() {
       val downloads = NativeDownloads.get(this)
       val identityFile = File(filesDir, "process-recovery-identity.json")
       val identity: JSONObject
-      if (command == "start") {
+      if (command in listOf("start", "long-retry", "stop-requeue")) {
         check(!identityFile.exists()) { "Start command must not reset a recreated process" }
         downloads.clearAll()
         val info = json("/info"); val session = UUID.randomUUID().toString()
+        val mode = if (command == "long-retry") "retry-after" else "slow"
         val result = downloads.enqueue(mapOf<String, Any?>(
           "videoId" to "abcdefghijk", "fileName" to "process-$session.wav",
-          "uri" to "$base/media/slow/$session", "expectedBytes" to info.getLong("size"),
+          "uri" to "$base/media/$mode/$session", "expectedBytes" to info.getLong("size"),
           "expectedMimeType" to "audio/wav", "catalogue" to mapOf("format" to "audio", "title" to "Process recovery fixture")
         ), downloads.epoch())
         identity = JSONObject().put("id", (result["id"] as Number).toInt()).put("session", session)
@@ -65,13 +66,14 @@ class ProcessRecoveryHarnessActivity : Activity() {
           downloads.pause(row.id); downloads.resume(row.id)
         }
       }
-      val end = SystemClock.elapsedRealtime() + 90000
+      val end = SystemClock.elapsedRealtime() + 180000
       while (SystemClock.elapsedRealtime() < end) {
         val row = requireNotNull(downloads.store.row(identity.getInt("id")))
         val snapshot = JSONObject(identity.toString()).put("pid", Process.myPid()).put("status", row.status)
           .put("bytes", row.checkpoint.bytes).put("total", row.checkpoint.total)
+          .put("running", downloads.running[row.id] != null).put("nextRetry", row.nextRetry)
         check(row.status !in listOf("failed", "needs-source", "cancelled", "paused")) { "Recovery stopped: ${row.status}: ${row.error}" }
-        if (command == "recover" && row.status == "completed" && downloads.running[row.id] == null) {
+        if (command != "start" && row.status == "completed" && downloads.running[row.id] == null) {
           val output = downloads.store.output(row)
           val hash = output.inputStream().use { input ->
             val digest = MessageDigest.getInstance("SHA-256"); val buffer = ByteArray(65536)
