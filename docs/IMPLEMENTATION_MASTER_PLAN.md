@@ -371,3 +371,8 @@ For every change record: problem, resulting behavior, affected audit IDs, valida
 - [Subscription writes](https://developers.google.com/youtube/v3/docs/subscriptions/insert).
 
 External branch links are date-stamped research references and may change. Pin actual dependency/source revisions in phase 02 decision records before implementation reuse.
+
+
+## Conditional native UI evaluation: UVid
+
+The [UVid Kotlin/Compose assessment](UVID_KOTLIN_COMPOSE_FEASIBILITY_AND_MIGRATION.md), dated 7 December 2026, records a proposed separate Android app identity `io.github.mugmarp.uvid`, evidence-backed reuse boundaries and U0–U8 migration gates. This is an evaluation option alongside the current Android programme, not a completed migration or replacement of the release contract. Continue current reliability work; any native prototype must preserve the tested media core and establish its own UI/provider/data/signing evidence.
