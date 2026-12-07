@@ -8,7 +8,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name('verify_android_integration.py').resolve()
 
 class ReportGateTest(unittest.TestCase):
-    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False, worker_count=4, live_count=6, recovery_override=None, missing_recovery=False):
+    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False, worker_count=4, live_count=8, recovery_override=None, missing_recovery=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'artifacts/vyde/modules/vyde-media/android/build/outputs/androidTest-results/connected'
             root.mkdir(parents=True)
@@ -32,7 +32,7 @@ class ReportGateTest(unittest.TestCase):
         self.assertEqual(self.run_gate().returncode, 0)
 
     def test_missing_short_or_wrong_suite_fails(self):
-        for options in [dict(missing=True), dict(count=7), dict(classname='OtherTest'), dict(worker_count=0), dict(worker_count=3), dict(live_count=0), dict(live_count=5)]:
+        for options in [dict(missing=True), dict(count=7), dict(classname='OtherTest'), dict(worker_count=0), dict(worker_count=3), dict(live_count=0), dict(live_count=7)]:
             with self.subTest(options=options):
                 self.assertNotEqual(self.run_gate(**options).returncode, 0)
 

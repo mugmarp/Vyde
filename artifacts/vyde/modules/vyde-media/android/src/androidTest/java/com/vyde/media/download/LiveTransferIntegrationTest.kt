@@ -3,6 +3,7 @@ package com.vyde.media.download
 import android.Manifest
 import android.app.Activity
 import android.app.job.JobScheduler
+import android.app.job.JobParameters
 import android.os.ParcelFileDescriptor
 import java.io.File
 import android.content.Intent
@@ -64,8 +65,8 @@ class LiveTransferIntegrationTest {
     }
     error("No durable live checkpoint")
   }
-  private fun complete(transfer: Transfer): DownloadRow {
-    val end = SystemClock.elapsedRealtime() + 90000
+  private fun complete(transfer: Transfer, timeoutMs: Long = 90000): DownloadRow {
+    val end = SystemClock.elapsedRealtime() + timeoutMs
     while (SystemClock.elapsedRealtime() < end) {
       val row = requireNotNull(downloads.store.row(transfer.id))
       if (row.status == "completed" && downloads.running[row.id] == null) {
@@ -87,7 +88,10 @@ class LiveTransferIntegrationTest {
     android.util.Log.e("VydeIntegration", snapshot.toString())
     val directory = File(context.getExternalFilesDir(null), "integration-failures").apply { mkdirs() }
     val dump = instrumentation.uiAutomation.executeShellCommand("dumpsys jobscheduler")
-    File(directory, "timeout-${row.id}.txt").writeText(snapshot.toString() + "\n" + ParcelFileDescriptor.AutoCloseInputStream(dump).bufferedReader().use { it.readText() })
+    val schedulerDump = ParcelFileDescriptor.AutoCloseInputStream(dump).bufferedReader().use { it.readText() }
+    File(directory, "timeout-${row.id}.txt").writeText(snapshot.toString() + "\n" + schedulerDump)
+    // Gradle uninstalls this target: retain the pre-cleanup scheduler state in logcat too.
+    schedulerDump.chunked(3000).forEachIndexed { index, chunk -> android.util.Log.e("VydeSchedulerDump", "id=${row.id} chunk=$index $chunk") }
     error("Transfer did not complete: ${row.status}; pendingJob=${job != null}; failures=${row.failures}")
   }
   private fun pause(transfer: Transfer): DownloadRow {
@@ -121,6 +125,37 @@ class LiveTransferIntegrationTest {
     downloads.resume(transfer.id); complete(transfer)
     val requests = json("/state/${transfer.session}").getJSONArray("requests")
     assertEquals("bytes=${paused.checkpoint.bytes}-", requests.getJSONObject(1).getString("range"))
+  }
+  @Test fun androidConnectivityStopAutomaticallyRequeuesWithCheckpoint() {
+    val transfer = start("slow"); val before = checkpoint(transfer.id)
+    val work = requireNotNull(downloads.running[transfer.id])
+    val command = "cmd jobscheduler stop -u 0 -n vyde-downloads -s ${JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY} -i 1 ${context.packageName} ${710000 + transfer.id}"
+    val result = ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).bufferedReader().use { it.readText() }
+    assertTrue("Android did not stop the job: $result", result.contains("Stopping"))
+    assertTrue(work.done.await(10, TimeUnit.SECONDS)); assertTrue(work.osStopped)
+    val stopped = requireNotNull(downloads.store.row(transfer.id))
+    assertTrue(stopped.checkpoint.bytes >= before.checkpoint.bytes)
+    assertEquals("waiting-network", stopped.status)
+    assertNotNull(context.getSystemService(JobScheduler::class.java).forNamespace("vyde-downloads").getPendingJob(710000 + transfer.id))
+    complete(transfer, 180000)
+    val resumed = json("/state/${transfer.session}").getJSONArray("requests").getJSONObject(1)
+    assertEquals("bytes=${stopped.checkpoint.bytes}-", resumed.getString("range"))
+    assertEquals("\"fixture-v1\"", resumed.getString("ifRange"))
+  }
+  @Test fun longRetryAfterAutomaticallyReschedulesWithoutEarlyRequest() {
+    val transfer = start("retry-after")
+    val end = SystemClock.elapsedRealtime() + 30000
+    while (requireNotNull(downloads.store.row(transfer.id)).status != "retrying" || downloads.running[transfer.id] != null) {
+      check(SystemClock.elapsedRealtime() < end) { "Long wait did not yield its worker" }
+      SystemClock.sleep(25)
+    }
+    val delayed = requireNotNull(downloads.store.row(transfer.id))
+    assertTrue(delayed.nextRetry - System.currentTimeMillis() > 30000)
+    assertEquals(1, json("/state/${transfer.session}").getJSONArray("requests").length())
+    complete(transfer, 180000)
+    val requests = json("/state/${transfer.session}").getJSONArray("requests")
+    assertEquals(2, requests.length())
+    assertTrue("Retried before Retry-After", requests.getJSONObject(1).getDouble("at") - requests.getJSONObject(0).getDouble("at") >= 39.5)
   }
   @Test fun liveWorkerPauseResumeUsesDurableOffset() {
     val transfer = start("slow"); val paused = pause(transfer)

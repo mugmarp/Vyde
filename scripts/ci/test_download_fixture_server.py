@@ -59,3 +59,11 @@ class FixtureServerTest(unittest.TestCase):
     def test_impossible_range_is_rejected(self):
         code, _, body = self.request('/media/slow/invalid', {'Range': 'bytes=999999999-'})
         self.assertEqual(code, 416); self.assertEqual(body, b'')
+
+    def test_retry_after_first_refuses_then_serves_valid_entity(self):
+        code, headers, body = self.request('/media/retry-after/delayed')
+        self.assertEqual(code, 503); self.assertEqual(headers['Retry-After'], '40'); self.assertEqual(body, b'')
+        code, _, body = self.request('/media/retry-after/delayed')
+        self.assertEqual(code, 200); self.assertEqual(body, fixture.PAYLOADS[0])
+        requests = fixture.SESSIONS['delayed']['requests']
+        self.assertEqual(len(requests), 2); self.assertGreaterEqual(requests[1]['at'], requests[0]['at'])

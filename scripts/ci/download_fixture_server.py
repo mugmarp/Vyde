@@ -45,7 +45,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header('Content-Type', 'application/json')
             self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
             return
-        if len(pieces) != 3 or pieces[0] != 'media' or pieces[1] not in ('drop', 'slow', 'ignore', 'change'):
+        if len(pieces) != 3 or pieces[0] != 'media' or pieces[1] not in ('drop', 'slow', 'ignore', 'change', 'retry-after'):
             self.send_error(404); return
         mode, session = pieces[1:]
         with LOCK:
@@ -55,8 +55,11 @@ class Handler(BaseHTTPRequestHandler):
             body = PAYLOADS[version]
             entity_hash = hashlib.sha256(body).hexdigest()
             state.update(sha256=entity_hash, size=len(body))
-            state['requests'].append({'range': self.headers.get('Range'), 'ifRange': self.headers.get('If-Range')})
+            state['requests'].append({'range': self.headers.get('Range'), 'ifRange': self.headers.get('If-Range'), 'at': time.monotonic()})
         print(json.dumps({'session': session, 'mode': mode, 'attempt': number, 'range': self.headers.get('Range'), 'ifRange': self.headers.get('If-Range'), 'version': version + 1, 'sha256': entity_hash}), flush=True)
+        if mode == 'retry-after' and number == 1:
+            self.send_response(503); self.send_header('Retry-After', '40')
+            self.send_header('Content-Length', '0'); self.end_headers(); return
         start = 0
         partial = self.headers.get('Range') is not None and mode != 'ignore'
         if partial:
