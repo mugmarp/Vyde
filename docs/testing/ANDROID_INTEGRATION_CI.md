@@ -86,3 +86,23 @@ This tests explicit foreground recovery after actual process death. It does not 
 
 
 Verified process-death execution: [run 47644349137](https://github.com/mugmarp/Vyde/actions/runs/47644349137), source `5b03f59`, artifact **15985347794**. Downloaded JSON records PID 2489 → 2590, checkpoint 286,720 preserved on reopen, matching Range/If-Range and a validated byte-exact completed output. The same run passed all 18 connected and 25 JVM tests; its annotations are empty and neither reported action-deprecation message occurs in the downloaded job logs. This result closes explicit foreground recovery after SIGKILL only; the exclusions above remain.
+
+
+## Scheduler handoff and delayed retry qualification
+
+Batch 29 adds three connected cases, bringing the required total to 21, and repeats two scenarios outside instrumentation in the host-controlled harness:
+
+- Ask Android's real JobScheduler to stop a checkpointed body with the connectivity stop reason. Require actual worker shutdown and subsequent automatic Range/If-Range completion. The network stays connected; this is a real scheduler callback test with an injected reason, not an interface-loss test.
+- Respond with HTTP 503 and Retry-After: 40. Require the worker to yield, a subsequent automatic attempt and no request before the server's monotonic deadline.
+- Pause during that long wait, attempt stale resubmission, wait beyond the deadline and require paused state, one HTTP request and no output.
+
+The host scenarios run before instrumentation, in fresh disposable test-package data, without calling Resume or forcing a job to run. The result gate requires `scheduler-host-scenarios.json`, both scenario names, validated hashes/media/cleanup, deadline timing and resumed Range/If-Range. This is additional mandatory evidence alongside connected XML and SIGKILL recovery JSON.
+
+The first run (47841932049, `7bb0bd0`) passed the earlier eighteen cases but failed the two new scheduler cases. Captured scheduler dumps showed ready jobs with an empty execution queue, and an elapsed retry timing constraint that had not triggered another attempt. The standalone run (47844979784, `219ead9`) reproduced the long-retry stall outside instrumentation. These observations justified a production recovery change without claiming the deeper framework cause was proven.
+
+Source `ed75c7d` submits a fresh persisted regular retry job after the old worker exits. It preserves the job ID, source metadata, run ownership and remaining deadline. UIDT jobs reject explicit timing delays, so retries use standard job quotas/constraints; initial user requests retain UIDT. The guarded path rejects paused, cancelled, completed, superseded or currently running rows. Scheduling refusal preserves the existing pending job. Android USER stops are paused without automatic resubmission. No new media/runtime dependency is added.
+
+Large-transfer background quotas, Doze/screen-off, denied notifications, actual network changes and physical-device acceptance remain separate gates. Successful API-35 fixture recovery does not establish these behaviors.
+
+
+Verified scheduler-recovery execution: [run 47847125187](https://github.com/mugmarp/Vyde/actions/runs/47847125187), source `ed75c7d`, artifact **16070564436**. Downloaded reports contain 21 connected tests and 25 JVM tests with zero failures/errors/skips, plus all three host scenarios. The standalone long retry occurred after 70.514 seconds against a 40-second Retry-After; the OS-stop case resumed from byte 286,720. The pause guard passed after waiting beyond the deadline. Source identity, full-file hashes/media validation and partial-file cleanup were inspected. [Machine evidence](../audit-evidence/2026-12-07-batch29.json).

@@ -1,24 +1,24 @@
 # Vyde: remaining execution phases
 
-Updated: 6 December 2026, Africa/Kampala. APK baseline: `6cf9186`; controlled Android integration source: `5b03f59`. Documentation commits do not change tested binaries. This is the continuation order within the master plan, not a replacement release contract.
+Updated: 7 December 2026, Africa/Kampala. APK baseline: `6cf9186`; controlled Android integration source: `ed75c7d`. Documentation commits do not change tested binaries. This is the continuation order within the master plan, not a replacement release contract.
 
 ## Established baseline
 
 Batch 24's four audit-fix phases are implemented and pushed. Actions run [47528275781](https://github.com/mugmarp/Vyde/actions/runs/47528275781) passed 342 Node regressions, 20 JVM native cases, typechecks, exports, native compilation and debug/signed-release APK verification. The default engine remains unchanged; the GPL extractor candidate is isolated. The owner reported video/caption playback in an earlier Waydroid build, without testing the other capabilities. Current Android runtime availability has not been re-established.
 
-Native downloads have a SQLite journal, checkpointed HTTP transfer, guarded resume/retry, publication recovery, fresh foreground source refresh and corrected Library/export ownership. This does not establish Android process-death/reboot behavior or a fully qualified download feature. The advisory candidate probe still failed under its non-blocking policy; green packaging is not media reliability evidence.
+Native downloads have a SQLite journal, checkpointed HTTP transfer, guarded resume/retry, publication recovery, fresh foreground source refresh and corrected Library/export ownership. Controlled SIGKILL/foreground-resume, OS stop/requeue and delayed retry now have CI evidence. Reboot, broader background behavior and a fully qualified download feature remain open. The advisory candidate probe still failed under its non-blocking policy; green packaging is not media reliability evidence.
 
 ## 1. Android integration coverage in CI — in progress
 
 Master-plan references: 03, 06, 07, 10.
 
-- Four slices implemented and verified: eighteen instrumentation cases, twenty-five JVM cases and one host-controlled SIGKILL/foreground-resume scenario passed on API-35 in Actions run 47644349137, including scheduled processing, AAC demux/cleanup and controlled HTTPS interruption/resume. See [coverage and exclusions](testing/ANDROID_INTEGRATION_CI.md). All Android builds remain in Actions.
-- Actual SQLite/native facade, Android MediaExtractor, scheduled cached-input processing and AAC demux coverage now exists; Controlled HTTPS transfer, short-interruption retry, pause/removal and actual process recreation with explicit foreground resume are covered; extend this to OS stops, automatic recovery and long scheduler delays.
+- Five slices implemented and verified: twenty-one instrumentation cases, twenty-five JVM cases and three host-controlled scenarios passed on API-35 in Actions run 47847125187, including processing/AAC, controlled HTTPS interruption/resume, SIGKILL/foreground resume, OS stop/requeue and delayed retry. See [coverage and exclusions](testing/ANDROID_INTEGRATION_CI.md). All Android builds remain in Actions.
+- SQLite/native facade, Android media processing, controlled HTTPS recovery, pause/removal and explicit foreground recovery after actual process recreation are covered. OS stop and long retry now recover automatically in both instrumentation and standalone fixtures; extend this to real network transitions, screen-off and standard-job quotas.
 - Test reopening the journal, invalid publication beside a healthy completion, claim ownership, reset/delete races, late enqueue and recovery after partial failure.
 - Exercise worker scheduling/control and Android media validation/AAC processing with deterministic media and a controlled server. Archive test reports and failure diagnostics.
 - Separate ordinary process recreation, OS job stop/requeue, reboot and user force-stop. Do not label a simulated callback as a real process-death test.
 
-Exit: new tests run successfully against Android APIs in CI and retain their evidence. Emulator coverage complements, rather than replaces, later Waydroid/physical-device testing. Runner/emulator configuration and the first four integration slices are implemented and verified. Automatic process recovery, OS stop/requeue and broader lifecycle scenarios remain open.
+Exit: new tests run successfully against Android APIs in CI and retain their evidence. Emulator coverage complements, rather than replaces, later Waydroid/physical-device testing. Runner/emulator configuration and the first five integration slices are implemented and verified. Automatic recovery after process kill without foreground intervention, real network changes and broader lifecycle scenarios remain open.
 
 ## 2. Production media reliability and extractor decision
 

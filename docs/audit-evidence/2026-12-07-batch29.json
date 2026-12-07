@@ -1,0 +1,189 @@
+{
+  "date": "2026-12-07",
+  "sourceCommit": "ed75c7d93b038fb4834abb258c7a19f9010bd415",
+  "integrationRun": 47847125187,
+  "job": 146725756169,
+  "attempt": 1,
+  "status": "success",
+  "artifact": 16070564436,
+  "platform": "Android 15/API 35 x86_64 CI emulator",
+  "downloadedAndInspected": true,
+  "instrumentationTests": 21,
+  "jvmTests": 25,
+  "hostControlledScenarios": 3,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "nodeTests": 342,
+  "pythonGateTests": 5,
+  "fixtureServerTests": 6,
+  "annotations": [],
+  "retryAfterSeconds": 40,
+  "observedStandaloneRetryGapSeconds": 70.51401657600002,
+  "schedulerScenarios": [
+    {
+      "scenario": "long-retry",
+      "status": "passed",
+      "before": {
+        "id": 1,
+        "session": "e5b18999-2e15-4673-8897-6f0b7d5ff7d9",
+        "expectedSha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+        "initialPid": 2396,
+        "pid": 2396,
+        "status": "retrying",
+        "bytes": 0,
+        "total": 2097196,
+        "running": false,
+        "nextRetry": 1796655425256
+      },
+      "after": {
+        "id": 1,
+        "session": "e5b18999-2e15-4673-8897-6f0b7d5ff7d9",
+        "expectedSha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+        "initialPid": 2396,
+        "pid": 2396,
+        "status": "completed",
+        "bytes": 2097196,
+        "total": 2097196,
+        "running": false,
+        "nextRetry": 1796655425256,
+        "sha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+        "mediaValidated": true,
+        "partRemoved": true,
+        "requests": [
+          {
+            "range": null,
+            "ifRange": null,
+            "at": 257.391221176
+          },
+          {
+            "range": null,
+            "ifRange": null,
+            "at": 327.905237752
+          }
+        ]
+      },
+      "stopOutput": null
+    },
+    {
+      "scenario": "stop-requeue",
+      "status": "passed",
+      "before": {
+        "id": 1,
+        "session": "2f3b4f97-c135-48df-92e2-1d34575f1312",
+        "expectedSha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+        "initialPid": 4309,
+        "pid": 4309,
+        "status": "downloading",
+        "bytes": 286720,
+        "total": 2097196,
+        "running": true,
+        "nextRetry": 0
+      },
+      "after": {
+        "id": 1,
+        "session": "2f3b4f97-c135-48df-92e2-1d34575f1312",
+        "expectedSha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+        "initialPid": 4309,
+        "pid": 4309,
+        "status": "completed",
+        "bytes": 2097196,
+        "total": 2097196,
+        "running": false,
+        "nextRetry": 0,
+        "sha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+        "mediaValidated": true,
+        "partRemoved": true,
+        "requests": [
+          {
+            "range": null,
+            "ifRange": null,
+            "at": 330.112127041
+          },
+          {
+            "range": "bytes=286720-",
+            "ifRange": "\"fixture-v1\"",
+            "at": 331.752169135
+          }
+        ]
+      },
+      "stopOutput": "Stopping job: vyde-downloads:u0a148/710001 com.vyde.media.test/com.vyde.media.download.NativeDownloadService"
+    }
+  ],
+  "processRecovery": {
+    "status": "passed",
+    "signal": "SIGKILL",
+    "oldPidGone": true,
+    "before": {
+      "id": 1,
+      "session": "b7e8e8a1-9aae-4449-b27f-d0c2dcbf685d",
+      "expectedSha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+      "initialPid": 1944,
+      "pid": 1944,
+      "status": "downloading",
+      "bytes": 286720,
+      "total": 2097196,
+      "running": true,
+      "nextRetry": 0
+    },
+    "after": {
+      "id": 1,
+      "session": "b7e8e8a1-9aae-4449-b27f-d0c2dcbf685d",
+      "expectedSha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+      "initialPid": 1944,
+      "reopenedBytes": 286720,
+      "pid": 2299,
+      "status": "completed",
+      "bytes": 2097196,
+      "total": 2097196,
+      "running": false,
+      "nextRetry": 0,
+      "sha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+      "mediaValidated": true,
+      "partRemoved": true,
+      "requests": [
+        {
+          "range": null,
+          "ifRange": null,
+          "at": 251.872547767
+        },
+        {
+          "range": "bytes=286720-",
+          "ifRange": "\"fixture-v1\"",
+          "at": 254.344838831
+        }
+      ]
+    },
+    "scope": "Actual process kill; explicit foreground pause/resume; not automatic restart, reboot or force-stop"
+  },
+  "precedingFailedRuns": [
+    {
+      "run": 47841932049,
+      "source": "7bb0bd0",
+      "instrumentationTests": 20,
+      "failures": 2,
+      "artifact": 16071575256
+    },
+    {
+      "run": 47844979784,
+      "source": "219ead9",
+      "finding": "Long retry reproduced outside instrumentation",
+      "artifact": 16072690621
+    }
+  ],
+  "policy": "Initial user transfer uses UIDT; guarded recovery uses a fresh persisted regular job with the remaining deadline and normal Android constraints/quotas",
+  "normalCiRun": 47847125194,
+  "normalCiStatusAtCheckpoint": "pending",
+  "notEstablished": [
+    "real network-interface loss or switching",
+    "large-transfer standard-job quotas and screen-off/Doze",
+    "automatic recovery after process kill without foreground intervention",
+    "reboot and user force-stop acceptance",
+    "notification denial and control-state acceptance",
+    "background expired-source extraction",
+    "live YouTube extraction/playback",
+    "audible output or independent export",
+    "physical-device acceptance"
+  ],
+  "phaseComplete": false
+}

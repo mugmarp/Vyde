@@ -1,12 +1,12 @@
 # ADR-006: Persistent Android downloads and safe network recovery
 
-Date: 5 December 2026. Status: implemented for CI evaluation; Android runtime acceptance pending.
+Date: 5 December 2026. Updated: 7 December 2026. Status: controlled API-35 integration verified; full Android runtime acceptance pending.
 
 ## Problem and decision
 
 The Expo transfer implementation kept its task handle in JavaScript memory. App process death lost control of the transfer, and failures discarded partial files. A timer around that implementation would not provide durable downloads.
 
-Keep the Expo UI and current media resolver. Add a native Kotlin transfer service backed by Android SQLite, private files and OkHttp. Use platform JobScheduler user-initiated data transfer (UIDT) jobs on Android 14+, including the Android 15 and Android 16 targets. On older Android releases use persistent constrained ordinary jobs; these can be delayed or stopped by quotas and are not equivalent to a foreground transfer service. Full older-device parity remains a release gate. Web/iOS and old APKs keep the existing adapter; this decision does not implement persistent downloads on those platforms.
+Keep the Expo UI and current media resolver. Add a native Kotlin transfer service backed by Android SQLite, private files and OkHttp. Use platform JobScheduler user-initiated data transfer (UIDT) jobs for initial user requests on Android 14+, including the Android 15 and Android 16 targets. Recovery uses fresh persisted regular jobs under standard Android constraints/quotas. On older Android releases use persistent constrained ordinary jobs; these can be delayed or stopped by quotas and are not equivalent to a foreground transfer service. Full older-device parity remains a release gate. Web/iOS and old APKs keep the existing adapter; this decision does not implement persistent downloads on those platforms.
 
 This adds OkHttp 4.12.0 (Apache-2.0) and platform APIs to ordinary builds. It adds no GPL extractor, FFmpeg or proprietary SnapTube dependency. The isolated GPL engine diagnostic stays separate. SnapTube is a behavior/reference investigation, not a claim to reproduce its closed-source implementation.
 
@@ -22,12 +22,20 @@ Check the expected container, required audio/video tracks, positive durations an
 
 Deletion and reset stop the owned worker, wait for termination and remove its known paths. Epochs reject late enqueues after reset. Native job state reconstructs the catalogue when JavaScript restarts; observer detachment does not cancel native work. Honor Android Task Manager stop and force-stop rather than circumventing them.
 
+## Verified retry scheduling refinement
+
+Run [47847125187](https://github.com/mugmarp/Vyde/actions/runs/47847125187), source `ed75c7d`, verified 21 connected cases, 25 JVM cases and three host scenarios after two failing diagnostic runs. System rescheduling alone had left stopped/retrying jobs pending beyond three minutes, including outside instrumentation. The fix re-submits the same ID after worker shutdown, guarded by persisted run ownership and active state. Pause/removal/reset/superseded work cannot be revived by this path.
+
+[Android's JobInfo validation](https://github.com/aosp-mirror/platform_frameworks_base/blob/android-15.0.0_r1/apex/jobscheduler/framework/java/android/app/job/JobInfo.java) rejects explicit time delays for UIDT jobs. Recovery therefore uses a regular persisted job with the remaining Retry-After delay. No additional runtime dependency or alarm permission is introduced. Short waits still use the bounded interruptible inline budget. Standard-job quotas and network/storage constraints continue to apply; this is not equivalent to unrestricted foreground execution.
+
+The standalone 40-second retry was delivered after 70.514 seconds, without an early HTTP request. OS stop resumed a 286,720-byte checkpoint; a paused long retry remained paused beyond its deadline. These are controlled fixture results, not live YouTube or physical-device acceptance. See [machine evidence](../audit-evidence/2026-12-07-batch29.json).
+
 ## Boundaries and remaining work
 
 - Expired/refused URLs become `needs-source`. The existing resolver refreshes the selected output while JavaScript is available. There is no unattended native extractor refresh yet. A changed source always starts fresh.
 - This service handles a single media input and existing AAC demux. Paired-track HD merge, SABR/UMP transfer, MP3 transcoding, offline caption sidecars and export acceptance are separate capabilities, not delivered by durability alone.
-- UIDT requires a visible user action and a job notification. Scheduling failure is visible as paused with Resume instructions. It does not silently claim a job started.
-- Pre-Android-14 ordinary-job time limits need explicit acceptance or a maintained foreground-service fallback before equivalent background guarantees.
+- UIDT requires a visible user action and a job notification. Initial scheduling failure is visible as paused with Resume instructions. Recovery scheduling refusal preserves the existing pending job/state. Neither path claims a worker started.
+- Regular-job time limits and quotas, including recovery on Android 14+, need explicit large-transfer/background acceptance or an evaluated foreground-service fallback before equivalent background guarantees.
 - No Android phone or running Waydroid is currently available. Screen-off, notification permission behavior, reboot, OS stop, Wi-Fi/mobile switching, low storage and actual offline playback/export remain runtime gates.
 
 ## Verification
