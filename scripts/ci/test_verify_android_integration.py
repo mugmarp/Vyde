@@ -8,7 +8,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name('verify_android_integration.py').resolve()
 
 class ReportGateTest(unittest.TestCase):
-    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False, worker_count=4, live_count=8, recovery_override=None, missing_recovery=False):
+    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False, worker_count=4, live_count=9, recovery_override=None, missing_recovery=False, missing_scheduler=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'artifacts/vyde/modules/vyde-media/android/build/outputs/androidTest-results/connected'
             root.mkdir(parents=True)
@@ -26,13 +26,20 @@ class ReportGateTest(unittest.TestCase):
                 recovery_override(recovery)
             if not missing_recovery:
                 (evidence / 'process-recovery.json').write_text(json.dumps(recovery))
+            scheduler = [{"scenario": mode, "status": "passed", "stopOutput": "Stopping job",
+                          "before": {"expectedSha256": "expected", "bytes": 300},
+                          "after": {"sha256": "expected", "mediaValidated": True, "partRemoved": True,
+                                    "requests": [{"range": None, "at": 0}, {"range": "bytes=300-", "ifRange": '\"fixture-v1\"', "at": 40}]}}
+                         for mode in ("long-retry", "stop-requeue")]
+            if not missing_scheduler:
+                (evidence / 'scheduler-host-scenarios.json').write_text(json.dumps(scheduler))
             return subprocess.run([sys.executable, str(SCRIPT)], cwd=directory, capture_output=True, text=True)
 
     def test_both_complete_suites_pass(self):
         self.assertEqual(self.run_gate().returncode, 0)
 
     def test_missing_short_or_wrong_suite_fails(self):
-        for options in [dict(missing=True), dict(count=7), dict(classname='OtherTest'), dict(worker_count=0), dict(worker_count=3), dict(live_count=0), dict(live_count=7)]:
+        for options in [dict(missing=True), dict(count=7), dict(classname='OtherTest'), dict(worker_count=0), dict(worker_count=3), dict(live_count=0), dict(live_count=8)]:
             with self.subTest(options=options):
                 self.assertNotEqual(self.run_gate(**options).returncode, 0)
 
@@ -48,3 +55,6 @@ class ReportGateTest(unittest.TestCase):
                                     ("after", "mediaValidated", False), ("after", "partRemoved", False)]:
             with self.subTest(section=section, key=key):
                 self.assertNotEqual(self.run_gate(recovery_override=lambda r: r[section].update({key: value})).returncode, 0)
+
+    def test_missing_scheduler_results_fails(self):
+        self.assertNotEqual(self.run_gate(missing_scheduler=True).returncode, 0)

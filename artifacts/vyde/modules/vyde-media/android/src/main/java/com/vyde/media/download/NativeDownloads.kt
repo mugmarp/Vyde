@@ -49,15 +49,31 @@ class NativeDownloads private constructor(private val context: Context) {
     require((if (data.isNull("processing")) "" else data.optString("processing")) in listOf("", "extract-audio")) { "Unsupported media processing." }
     require(data.optString("processing") != "extract-audio" || name.endsWith(".m4a")) { "AAC extraction requires M4A." }
   }
-  private fun schedule(row: DownloadRow) {
+  private fun schedule(row: DownloadRow, recovery: Boolean = false): Boolean {
     val builder = JobInfo.Builder(schedulerId(row.id), ComponentName(context, NativeDownloadService::class.java))
       .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true)
       .setBackoffCriteria(10000, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
-    if (Build.VERSION.SDK_INT >= 34) builder.setUserInitiated(true)
+    if (recovery) {
+      // UIDT rejects explicit time delays and background resubmission. A persisted
+      // regular job continues the existing user request under normal OS quotas.
+      val delay = (row.nextRetry - System.currentTimeMillis()).coerceAtLeast(0)
+      if (delay > 0) builder.setMinimumLatency(delay)
+      if (Build.VERSION.SDK_INT >= 33) builder.setPriority(JobInfo.PRIORITY_HIGH)
+    } else if (Build.VERSION.SDK_INT >= 34) builder.setUserInitiated(true)
     if (Build.VERSION.SDK_INT >= 26) builder.setRequiresStorageNotLow(true)
     if (Build.VERSION.SDK_INT >= 28 && row.data.optLong("expectedBytes", -1) > 0) builder.setEstimatedNetworkBytes(row.data.getLong("expectedBytes"), 0)
     val result = try { scheduler().schedule(builder.build()) } catch (_: Exception) { JobScheduler.RESULT_FAILURE }
-    if (result != JobScheduler.RESULT_SUCCESS) store.state(row.id, "paused", "Android could not start this transfer. Open Vyde and tap Resume.")
+    if (result != JobScheduler.RESULT_SUCCESS && !recovery) store.state(row.id, "paused", "Android could not start this transfer. Open Vyde and tap Resume.")
+    return result == JobScheduler.RESULT_SUCCESS
+  }
+  internal fun requeue(id: Int, expectedRun: String?): Boolean {
+    val row = store.row(id) ?: return false
+    return lock(row.name).withLock {
+      val current = store.row(id) ?: return@withLock false
+      if (clearing || running[id] != null || current.run != expectedRun
+        || current.status !in listOf("queued", "waiting-network", "retrying")) return@withLock false
+      schedule(current, recovery = true)
+    }
   }
   fun enqueue(data: Map<String, Any?>, epoch: Long): Map<String, Any?> {
     val json = JSONObject(data); validate(json); val name = json.getString("fileName")

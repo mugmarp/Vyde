@@ -30,6 +30,7 @@ class NativeDownloadService : JobService() {
     executor.execute {
       work.thread = Thread.currentThread()
       var retry = false
+      var ownedRun = row.run
       val retryBudget = InlineRetryBudget()
       try {
         while (!work.stopped.get()) {
@@ -58,7 +59,7 @@ class NativeDownloadService : JobService() {
               if (work.stopped.get() || snapshot.status in listOf("paused", "cancelled", "completed")) throw TransferStopped()
               downloads.store.begin(id)
             }
-            runToken = current.run
+            runToken = current.run; ownedRun = current.run
             val saved = current.checkpoint
             val data = current.data
             val alreadyTransferred = saved.total > 0 && saved.bytes == saved.total && downloads.store.part(current).length() == saved.total
@@ -132,6 +133,7 @@ class NativeDownloadService : JobService() {
         if (!work.osStopped) main.post {
           android.util.Log.i("VydeDownload", "job=$id wantsReschedule=$retry")
           jobFinished(params, retry)
+          if (retry) main.post { downloads.requeue(id, ownedRun) }
         }
       }
     }
@@ -143,9 +145,14 @@ class NativeDownloadService : JobService() {
     return downloads.lock(row.name).withLockValue {
       val current = downloads.store.row(id) ?: return@withLockValue false
       val work = downloads.running[id]
-      val resume = current.status !in listOf("paused", "cancelled", "completed", "failed", "needs-source")
+      val userStopped = Build.VERSION.SDK_INT >= 31 && params.stopReason == JobParameters.STOP_REASON_USER
+      val resume = !userStopped && current.status !in listOf("paused", "cancelled", "completed", "failed", "needs-source")
+      if (userStopped && current.status !in listOf("completed", "cancelled")) downloads.store.state(id, "paused", "Stopped by Android. Tap Resume to continue.")
       if (resume) downloads.store.state(id, if (Build.VERSION.SDK_INT >= 31 && params.stopReason == JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY) "waiting-network" else "queued", "Android will continue when constraints allow.")
       work?.osStopped = true; work?.stop()
+      if (resume && work != null) executor.execute {
+        if (work.done.await(30, java.util.concurrent.TimeUnit.SECONDS)) main.post { downloads.requeue(id, current.run) }
+      }
       resume
     }
   }

@@ -10,7 +10,7 @@ for path in root.rglob("*.xml"):
     suites.extend([document] if document.tag == "testsuite" else document.findall("testsuite"))
 required = {"com.vyde.media.download.DownloadIntegrationTest": 8,
             "com.vyde.media.download.WorkerAndAudioIntegrationTest": 4,
-            "com.vyde.media.download.LiveTransferIntegrationTest": 8}
+            "com.vyde.media.download.LiveTransferIntegrationTest": 9}
 total = 0
 for classname, minimum in required.items():
     cases = [case for suite in suites for case in suite.findall("testcase") if case.get("classname") == classname]
@@ -29,3 +29,19 @@ assert after["sha256"] == before["expectedSha256"]
 assert any(int(request["range"][6:-1]) >= before["bytes"] and request["ifRange"] == '\"fixture-v1\"'
            for request in after["requests"][1:] if request.get("range")), "Missing resumed Range/If-Range"
 print("Verified real process-death foreground recovery result")
+
+scenarios = json.loads(Path("integration-evidence/scheduler-host-scenarios.json").read_text())
+assert {s["scenario"] for s in scenarios} == {"long-retry", "stop-requeue"}
+assert all(s["status"] == "passed" and s["after"]["mediaValidated"] is True
+           and s["after"]["partRemoved"] is True
+           and s["after"]["sha256"] == s["before"]["expectedSha256"] for s in scenarios)
+for scenario in scenarios:
+    requests = scenario["after"]["requests"]
+    assert len(requests) == 2
+    if scenario["scenario"] == "long-retry":
+        assert requests[1]["at"] - requests[0]["at"] >= 39.5
+    else:
+        assert "Stopping" in scenario["stopOutput"]
+        assert int(requests[1]["range"][6:-1]) >= scenario["before"]["bytes"] > 0
+        assert requests[1]["ifRange"] == '\"fixture-v1\"'
+print("Verified both scheduler recovery scenarios outside instrumentation")

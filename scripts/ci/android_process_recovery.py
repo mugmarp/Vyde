@@ -16,14 +16,14 @@ def adb(*args):
     return result.stdout.strip()
 
 
-def snapshot():
+def snapshot(allow_error=False):
     result = subprocess.run(['adb', 'exec-out', 'run-as', PACKAGE, 'cat', 'files/process-recovery.json'],
                             capture_output=True, text=True, timeout=10)
     try:
         state = json.loads(result.stdout)
     except json.JSONDecodeError:
         return {}
-    if state.get('status') == 'error':
+    if state.get('status') == 'error' and not allow_error:
         raise RuntimeError(state['error'])
     return state
 
@@ -107,7 +107,7 @@ def scheduler_scenarios(root):
             results.append({'scenario': command, 'status': 'passed', 'before': before, 'after': after, 'stopOutput': stop_output})
             evidence.write_text(json.dumps(results, indent=2) + '\n')
         except Exception as error:
-            results.append({'scenario': command, 'status': 'failed', 'error': str(error), 'snapshot': snapshot()})
+            results.append({'scenario': command, 'status': 'failed', 'error': str(error), 'snapshot': snapshot(allow_error=True)})
             evidence.write_text(json.dumps(results, indent=2) + '\n')
             raise
         finally:
