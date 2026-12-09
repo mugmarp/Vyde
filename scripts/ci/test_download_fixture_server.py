@@ -73,3 +73,9 @@ class FixtureServerTest(unittest.TestCase):
         self.assertEqual(code, 200); self.assertEqual(body, fixture.PAYLOADS[0])
         request = fixture.SESSIONS['permission']['requests'][0]
         self.assertGreaterEqual(request['lastChunkAt'], request['at'])
+
+    def test_network_fixture_returns_complete_validated_entity(self):
+        code, headers, body = self.request('/media/network/network-loss')
+        self.assertEqual(code, 200); self.assertEqual(body, fixture.PAYLOADS[0])
+        self.assertEqual(headers['ETag'], '"fixture-v1"')
+        self.assertIn('lastChunkAt', fixture.SESSIONS['network-loss']['requests'][0])

@@ -49,3 +49,22 @@ for scenario in scenarios:
         assert scenario["after"]["notificationPermissionGranted"] is False and scenario["after"]["notificationsEnabled"] is False
         assert requests[0]["lastChunkAt"] - requests[0]["at"] >= 12
 print("Verified scheduler recovery and denied-notification scenarios outside instrumentation")
+
+
+network = json.loads(Path("integration-evidence/network-recovery.json").read_text())
+assert network["status"] == "passed" and network["restorationErrors"] == []
+before, lost, held, after = (network[key] for key in ("before", "offline", "heldOffline", "after"))
+assert before["connectivity"]["default"] is not None
+assert before["bytes"] > 0 and lost["bytes"] >= before["bytes"] and held["bytes"] == lost["bytes"]
+for state in (lost, held):
+    assert state["connectivity"]["default"] is None
+    assert not any(n["internet"] for n in state["connectivity"]["networks"])
+    assert state["running"] is False and state["outputExists"] is False
+assert held["connectivity"]["elapsedMs"] - lost["connectivity"]["elapsedMs"] >= 4500
+assert any(e["kind"] == "lost" and e["network"] == before["connectivity"]["default"] for e in lost["connectivity"]["events"])
+assert network["offlineRequestCounts"] == [1, 1]
+assert after["status"] == "completed" and after["connectivity"]["default"] is not None
+assert after["mediaValidated"] is True and after["partRemoved"] is True and after["sha256"] == before["expectedSha256"]
+assert any(e["kind"] == "available" and e["elapsedMs"] > held["connectivity"]["elapsedMs"] for e in after["connectivity"]["events"])
+assert any(r.get("range") and int(r["range"][6:-1]) >= lost["bytes"] and r["ifRange"] == '\"fixture-v1\"' for r in after["requests"][1:])
+print("Verified actual network loss, offline quiescence and validated automatic recovery")

@@ -8,7 +8,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name('verify_android_integration.py').resolve()
 
 class ReportGateTest(unittest.TestCase):
-    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False, worker_count=4, live_count=11, recovery_override=None, missing_recovery=False, missing_scheduler=False, notification_override=None):
+    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False, worker_count=4, live_count=11, recovery_override=None, missing_recovery=False, missing_scheduler=False, notification_override=None, missing_network=False, network_override=None):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'artifacts/vyde/modules/vyde-media/android/build/outputs/androidTest-results/connected'
             root.mkdir(parents=True)
@@ -41,6 +41,20 @@ class ReportGateTest(unittest.TestCase):
             scheduler.append(denied)
             if not missing_scheduler:
                 (evidence / 'scheduler-host-scenarios.json').write_text(json.dumps(scheduler))
+            network = {"status": "passed", "restorationErrors": [], "offlineRequestCounts": [1, 1],
+                       "before": {"bytes": 300, "expectedSha256": "expected", "connectivity": {"default": "100"}},
+                       "offline": {"bytes": 300, "running": False, "outputExists": False,
+                                   "connectivity": {"default": None, "networks": [], "elapsedMs": 1000,
+                                                    "events": [{"kind": "lost", "network": "100", "elapsedMs": 900}]}},
+                       "heldOffline": {"bytes": 300, "running": False, "outputExists": False,
+                                       "connectivity": {"default": None, "networks": [], "elapsedMs": 6000}},
+                       "after": {"status": "completed", "mediaValidated": True, "partRemoved": True, "sha256": "expected",
+                                 "connectivity": {"default": "101", "events": [{"kind": "available", "network": "101", "elapsedMs": 7000}]},
+                                 "requests": [{"range": None}, {"range": "bytes=300-", "ifRange": '\"fixture-v1\"'}]}}
+            if network_override:
+                network_override(network)
+            if not missing_network:
+                (evidence / 'network-recovery.json').write_text(json.dumps(network))
             return subprocess.run([sys.executable, str(SCRIPT)], cwd=directory, capture_output=True, text=True)
 
     def test_both_complete_suites_pass(self):
@@ -71,3 +85,17 @@ class ReportGateTest(unittest.TestCase):
         self.assertNotEqual(self.run_gate(notification_override=lambda r: r["before"].update(notificationPermissionGranted=True)).returncode, 0)
         self.assertNotEqual(self.run_gate(notification_override=lambda r: r["after"].update(notificationsEnabled=True)).returncode, 0)
         self.assertNotEqual(self.run_gate(notification_override=lambda r: r["after"]["requests"][0].update(lastChunkAt=1)).returncode, 0)
+
+    def test_missing_or_unproven_network_outage_fails(self):
+        self.assertNotEqual(self.run_gate(missing_network=True).returncode, 0)
+        mutations = [lambda n: n["offline"]["connectivity"].update(default="100"),
+                     lambda n: n["offline"]["connectivity"].update(networks=[{"internet": True}]),
+                     lambda n: n["heldOffline"].update(running=True),
+                     lambda n: n["heldOffline"]["connectivity"].update(elapsedMs=1100),
+                     lambda n: n["offline"]["connectivity"].update(events=[]),
+                     lambda n: n["after"].update(sha256="wrong"),
+                     lambda n: n.update(restorationErrors=["failed"]),
+                     lambda n: n["after"].update(requests=[{"range": None}])]
+        for change in mutations:
+            with self.subTest(change=change):
+                self.assertNotEqual(self.run_gate(network_override=change).returncode, 0)

@@ -4,6 +4,9 @@ import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.os.Process
 import android.os.SystemClock
@@ -11,6 +14,7 @@ import android.view.View
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import org.json.JSONArray
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
@@ -19,10 +23,43 @@ import java.util.UUID
 class ProcessRecoveryHarnessActivity : Activity() {
   private val client = OkHttpClient()
   private val base = "https://10.0.2.2:9443"
+  private val networkEvents = mutableListOf<JSONObject>()
+  private var networkCallback: ConnectivityManager.NetworkCallback? = null
+  private fun connectivity() = getSystemService(ConnectivityManager::class.java)
+  private fun networkState(): JSONObject {
+    val manager = connectivity()
+    val networks = JSONArray()
+    manager.allNetworks.forEach { network ->
+      val caps = manager.getNetworkCapabilities(network)
+      networks.put(JSONObject().put("id", network.toString())
+        .put("interface", manager.getLinkProperties(network)?.interfaceName ?: JSONObject.NULL)
+        .put("internet", caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true)
+        .put("validated", caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true)
+        .put("ethernet", caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true)
+        .put("wifi", caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true)
+        .put("cellular", caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true))
+    }
+    return JSONObject().put("default", manager.activeNetwork?.toString() ?: JSONObject.NULL)
+      .put("networks", networks).put("elapsedMs", SystemClock.elapsedRealtime())
+      .put("events", synchronized(networkEvents) { JSONArray(networkEvents.map { JSONObject(it.toString()) }) })
+  }
+  override fun onDestroy() {
+    networkCallback?.let { connectivity().unregisterNetworkCallback(it) }
+    super.onDestroy()
+  }
   override fun onCreate(state: Bundle?) {
     super.onCreate(state)
     check(packageName == "com.vyde.media.test")
     val command = intent.getStringExtra("command")
+    if (command == "network-loss") {
+      networkCallback = object : ConnectivityManager.NetworkCallback() {
+        private fun record(kind: String, network: Network) {
+          synchronized(networkEvents) { networkEvents.add(JSONObject().put("kind", kind).put("network", network.toString()).put("elapsedMs", SystemClock.elapsedRealtime())) }
+        }
+        override fun onAvailable(network: Network) = record("available", network)
+        override fun onLost(network: Network) = record("lost", network)
+      }.also { connectivity().registerDefaultNetworkCallback(it) }
+    }
     val view = View(this); setContentView(view)
     var launched = false
     view.viewTreeObserver.addOnDrawListener {
@@ -45,11 +82,11 @@ class ProcessRecoveryHarnessActivity : Activity() {
       val downloads = NativeDownloads.get(this)
       val identityFile = File(filesDir, "process-recovery-identity.json")
       val identity: JSONObject
-      if (command in listOf("start", "long-retry", "stop-requeue", "notification-denied")) {
+      if (command in listOf("start", "long-retry", "stop-requeue", "notification-denied", "network-loss")) {
         check(!identityFile.exists()) { "Start command must not reset a recreated process" }
         downloads.clearAll()
         val info = json("/info"); val session = UUID.randomUUID().toString()
-        val mode = when (command) { "long-retry" -> "retry-after"; "notification-denied" -> "notification"; else -> "slow" }
+        val mode = when (command) { "long-retry" -> "retry-after"; "notification-denied" -> "notification"; "network-loss" -> "network"; else -> "slow" }
         val result = downloads.enqueue(mapOf<String, Any?>(
           "videoId" to "abcdefghijk", "fileName" to "process-$session.wav",
           "uri" to "$base/media/$mode/$session", "expectedBytes" to info.getLong("size"),
@@ -77,6 +114,7 @@ class ProcessRecoveryHarnessActivity : Activity() {
           .put("running", downloads.running[row.id] != null).put("nextRetry", row.nextRetry)
           .put("notificationsEnabled", getSystemService(NotificationManager::class.java).areNotificationsEnabled())
           .put("notificationPermissionGranted", checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+        if (command == "network-loss") snapshot.put("connectivity", networkState()).put("outputExists", downloads.store.output(row).exists())
         check(row.status !in listOf("failed", "needs-source", "cancelled", "paused")) { "Recovery stopped: ${row.status}: ${row.error}" }
         if (command != "start" && row.status == "completed" && downloads.running[row.id] == null) {
           val output = downloads.store.output(row)
@@ -90,6 +128,19 @@ class ProcessRecoveryHarnessActivity : Activity() {
           check(!downloads.store.part(row).exists())
           snapshot.put("sha256", hash).put("mediaValidated", true).put("partRemoved", true)
             .put("requests", json("/state/${identity.getString("session")}").getJSONArray("requests"))
+          if (command == "network-loss") {
+            val observedBy = SystemClock.elapsedRealtime() + 5000
+            while (true) {
+              val availableAfterLoss = synchronized(networkEvents) {
+                val lostAt = networkEvents.filter { it.getString("kind") == "lost" }.maxOfOrNull { it.getLong("elapsedMs") } ?: -1
+                networkEvents.any { it.getString("kind") == "available" && it.getLong("elapsedMs") > lostAt }
+              }
+              if (availableAfterLoss) break
+              check(SystemClock.elapsedRealtime() < observedBy) { "No restored default-network callback" }
+              SystemClock.sleep(25)
+            }
+            snapshot.put("connectivity", networkState())
+          }
           write(snapshot); return
         }
         write(snapshot); SystemClock.sleep(50)
