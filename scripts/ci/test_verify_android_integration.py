@@ -8,7 +8,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name('verify_android_integration.py').resolve()
 
 class ReportGateTest(unittest.TestCase):
-    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False, worker_count=4, live_count=10, recovery_override=None, missing_recovery=False, missing_scheduler=False, notification_override=None):
+    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False, worker_count=4, live_count=11, recovery_override=None, missing_recovery=False, missing_scheduler=False, notification_override=None):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'artifacts/vyde/modules/vyde-media/android/build/outputs/androidTest-results/connected'
             root.mkdir(parents=True)
@@ -47,7 +47,7 @@ class ReportGateTest(unittest.TestCase):
         self.assertEqual(self.run_gate().returncode, 0)
 
     def test_missing_short_or_wrong_suite_fails(self):
-        for options in [dict(missing=True), dict(count=7), dict(classname='OtherTest'), dict(worker_count=0), dict(worker_count=3), dict(live_count=0), dict(live_count=9)]:
+        for options in [dict(missing=True), dict(count=7), dict(classname='OtherTest'), dict(worker_count=0), dict(worker_count=3), dict(live_count=0), dict(live_count=10)]:
             with self.subTest(options=options):
                 self.assertNotEqual(self.run_gate(**options).returncode, 0)
 

@@ -174,7 +174,9 @@ class NativeDownloadService : JobService() {
         val latest = downloads.store.row(row.id) ?: return@withLockValue
         if (latest.run != owner.run || latest.status != owner.status) return@withLockValue
         if (ongoing && latest.status !in listOf("queued", "downloading", "retrying", "processing", "publishing", "waiting-network")) return@withLockValue
-        try { setNotification(params, 900000 + row.id, notification, JOB_END_NOTIFICATION_POLICY_DETACH) } catch (_: Exception) {}
+        val endPolicy = if (ongoing) JOB_END_NOTIFICATION_POLICY_REMOVE else JOB_END_NOTIFICATION_POLICY_DETACH
+        try { setNotification(params, 900000 + row.id, notification, endPolicy) }
+        catch (_: Exception) { android.util.Log.w("VydeDownload", "Download notification could not be registered") }
       }
     }
   }

@@ -191,6 +191,20 @@ class LiveTransferIntegrationTest {
     assertTrue(requests.length() >= 3); assertFalse(requests.getJSONObject(1).isNull("range"))
     assertTrue(requests.getJSONObject(2).isNull("range"))
   }
+  @Test fun completedNotificationRemainsWithoutOngoingProgressOrPause() {
+    val transfer = start("slow"); complete(transfer)
+    val manager = context.getSystemService(NotificationManager::class.java)
+    fun current() = manager.activeNotifications.firstOrNull { it.id == 900000 + transfer.id }?.notification
+    val shownBy = SystemClock.elapsedRealtime() + 5000
+    while (current()?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString() != "Ready offline") {
+      check(SystemClock.elapsedRealtime() < shownBy) { "No completed notification" }; SystemClock.sleep(25)
+    }
+    SystemClock.sleep(1000) // Verify it survives the asynchronous job-end policy.
+    val notification = requireNotNull(current())
+    assertEquals("Ready offline", notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+    assertEquals(0, notification.flags and Notification.FLAG_ONGOING_EVENT)
+    assertTrue(notification.actions.isNullOrEmpty())
+  }
   @Test fun notificationPauseActionStopsWorkerAndDismissesProgress() {
     val transfer = start("slow"); checkpoint(transfer.id)
     val manager = context.getSystemService(NotificationManager::class.java)
