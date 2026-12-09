@@ -56,3 +56,8 @@ Neither a passing JVM suite nor APK compilation proves JobScheduler lifecycle be
 ## Notification lifecycle refinement
 
 Source `23663ff` guards queued updates by run/state ownership. Ongoing notices use Android's REMOVE end policy so progress cannot remain attached after job end; terminal notices use DETACH. App-side stopped-work cleanup supplements framework removal and preserves newly running ownership. This avoids relying solely on direct cancellation while Android still protects an active UIDT notice. API-35 tests verify the posted Pause action, completion retention and a permission-denied transfer lasting beyond the ten-second notification deadline. They do not establish every notification action, channel setting or physical drawer interaction.
+
+
+## Actual network outage qualification
+
+The existing implementation passed a genuine emulator Wi-Fi/default-network outage in [batch 31](../audit-evidence/2026-12-09-batch31.json), without production changes. Default network 100 disappeared, the worker stopped at byte 147,456, and no progress/publication/new media request occurred during 5.048 seconds of offline observation. Network 101 returned and automatic Range/If-Range recovery produced the expected validated output. The CI controller restored and read back initial Wi-Fi/data settings. This is API-35 simulated Wi-Fi evidence; physical radio handover, the unused Ethernet-control branch, screen-off, quotas and reboot/force-stop remain distinct gates. Root is used only by the disposable CI network controller, not the application.

@@ -1,6 +1,6 @@
 # Vyde: remaining execution phases
 
-Updated: 9 December 2026, Africa/Kampala. APK baseline: `6cf9186`; controlled Android integration source: `23663ff`. Documentation commits do not change tested binaries. This is the continuation order within the master plan, not a replacement release contract.
+Updated: 9 December 2026, Africa/Kampala. APK baseline: `6cf9186`; controlled Android integration source: `31ef071`. Documentation commits do not change tested binaries. This is the continuation order within the master plan, not a replacement release contract.
 
 ## Established baseline
 
@@ -12,13 +12,13 @@ Native downloads have a SQLite journal, checkpointed HTTP transfer, guarded resu
 
 Master-plan references: 03, 06, 07, 10.
 
-- Six slices implemented and verified: twenty-three instrumentation cases, twenty-five JVM cases and four host-controlled scenarios passed on API-35 in Actions run 48255516271, including processing/AAC, HTTPS recovery, SIGKILL/foreground resume, OS stop/requeue, delayed retry and notification denial/control. See [coverage and exclusions](testing/ANDROID_INTEGRATION_CI.md). All Android builds remain in Actions.
-- SQLite/native facade, Android media processing, controlled HTTPS recovery, pause/removal and explicit foreground recovery after actual process recreation are covered. OS stop and long retry now recover automatically in both instrumentation and standalone fixtures; extend this to real network transitions, screen-off and standard-job quotas.
+- Seven slices implemented and verified: twenty-three instrumentation cases, twenty-five JVM cases and five host-controlled scenarios passed on API-35 in Actions run 48260372311, including processing/AAC, HTTPS recovery, SIGKILL/foreground resume, OS stop/requeue, delayed retry, notification denial/control and actual emulator Wi-Fi loss/restoration. See [coverage and exclusions](testing/ANDROID_INTEGRATION_CI.md). All Android builds remain in Actions.
+- SQLite/native facade, Android media processing, controlled HTTPS recovery, pause/removal and explicit foreground recovery after actual process recreation are covered. OS stop and long retry now recover automatically in both instrumentation and standalone fixtures; controlled emulator Wi-Fi loss/restoration is also verified. Extend this to physical Wi-Fi/cellular handover, screen-off and standard-job quotas.
 - Test reopening the journal, invalid publication beside a healthy completion, claim ownership, reset/delete races, late enqueue and recovery after partial failure.
 - Exercise worker scheduling/control and Android media validation/AAC processing with deterministic media and a controlled server. Archive test reports and failure diagnostics.
 - Separate ordinary process recreation, OS job stop/requeue, reboot and user force-stop. Do not label a simulated callback as a real process-death test.
 
-Exit: new tests run successfully against Android APIs in CI and retain their evidence. Emulator coverage complements, rather than replaces, later Waydroid/physical-device testing. Runner/emulator configuration and the first six integration slices are implemented and verified. Automatic recovery after process kill without foreground intervention, real network changes and broader lifecycle scenarios remain open.
+Exit: new tests run successfully against Android APIs in CI and retain their evidence. Emulator coverage complements, rather than replaces, later Waydroid/physical-device testing. Runner/emulator configuration and the first seven integration slices are implemented and verified. Automatic recovery after process kill without foreground intervention, physical radio handovers and broader lifecycle scenarios remain open.
 
 ## 2. Production media reliability and extractor decision
 
@@ -38,7 +38,7 @@ Master-plan reference: 06; depends on the selected resolver/transport contracts.
 - Refresh refused/expired sources while JavaScript is unavailable; preserve selected output identity and restart safely when bytes change.
 - Add bounded application-level concurrency, deliberate queue ordering and processing coordination.
 - Strengthen storage preflight/temp-space accounting and abandoned-component reconciliation.
-- Controlled API-35 denial, posted Pause and completion-notification behavior are verified. Qualify remaining notification/channel/open/resume behavior, real network changes, reboot, screen-off and older Android execution behavior. Respect user force-stop.
+- Controlled API-35 denial, posted Pause and completion-notification behavior are verified. Qualify remaining notification/channel/open/resume behavior, physical network handovers, reboot, screen-off and older Android execution behavior. Respect user force-stop.
 - Add required segmented/paired transfer providers without bypassing the journal/ownership model.
 
 Exit: repeated interruptions recover to valid media, or to accurate actionable states, without corruption, duplicate work or resurrected deletions. A retry timer alone is not this gate.

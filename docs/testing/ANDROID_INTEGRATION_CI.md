@@ -122,3 +122,19 @@ Notification-channel disablement, every open/resume action, repeated permission 
 
 
 Verified notification execution: [run 48255516271](https://github.com/mugmarp/Vyde/actions/runs/48255516271), source `23663ff`, artifact **16260903054**. Downloaded XML contains 23 connected cases and 25 JVM cases without failures/errors/skips; all four host scenarios passed. The denied-permission body interval was 15.398 seconds and permission remained denied throughout the observed endpoints; media hash/validation/cleanup passed. The actual posted Pause PendingIntent case and completed-notification retention case passed. Captured logcat contains no new native notification-warning messages, and CI annotations are empty. [Machine evidence](../audit-evidence/2026-12-09-batch30.json).
+
+
+## Actual default-network outage and restoration
+
+Source `31ef071` adds `android_network_recovery.py` after the existing host scenarios and before instrumentation. The required evidence includes `network-recovery.json` in addition to the existing 23 connected/25 JVM results and four host scenarios. These requirements alone do not assert a passing execution.
+
+The host requires Actions, a qemu emulator serial and a root shell in the disposable debug emulator. It records initial Wi-Fi/data settings and the app-observed Internet-capable interfaces, disables guest Wi-Fi/data, and lowers observed Ethernet interfaces. All controls are inside the guest; the runner's host network remains available to query the HTTPS fixture. This does not require or introduce root access in the production app.
+
+The test app records ConnectivityManager default-network/capability/link information and available/lost callbacks. Acceptance requires a positive checkpoint before loss; no default or Internet-capable network after loss; a stopped worker; at least 4.5 seconds of observed offline quiescence with unchanged durable bytes; no published output or new fixture media requests during that interval; and automatic recovery after restored availability. The controller does not call Resume or force a scheduler job. Range/If-Range, full-file SHA-256, Android media validation and partial-file cleanup remain mandatory.
+
+The host restores Ethernet links and original Wi-Fi/data settings in finally, reads settings back, and treats restoration errors as failures. The result includes the emulator SDK/fingerprint, initial/restored settings, interface controls, before/offline/held/recovered snapshots and request evidence. A missing JSON file, surviving Internet-capable network, short or active outage, missing callbacks, invalid output or restoration error cannot pass the gate.
+
+This qualifies an emulator default-network outage/restoration only if its artifact passes. It is not physical Wi-Fi/mobile handover, an Android 16 result, screen-off/Doze behavior or a large-download quota test. API-35 generated WAV validation is separate from live YouTube and audible/offline application acceptance.
+
+
+Verified actual network execution: [run 48260372311](https://github.com/mugmarp/Vyde/actions/runs/48260372311), source `31ef071`, artifact **16263740123**. Downloaded evidence contains 23 connected/25 JVM passing results and all five host scenarios. Wi-Fi/wlan0 network 100 was lost; the worker stopped at byte 147,456 with no Internet-capable network, no output and no additional media requests during 5.048 seconds of offline observation. Network 101 returned and automatic Range/If-Range recovery produced byte-exact Android-validated media. Original Wi-Fi/data settings were read back with no restoration errors. No Ethernet interface was active, so that controller branch remains unqualified. See [machine evidence](../audit-evidence/2026-12-09-batch31.json) for exact snapshots and fingerprint.

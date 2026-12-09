@@ -1,0 +1,247 @@
+{
+  "date": "2026-12-09",
+  "sourceCommit": "31ef071950bfdc7e7a7ba4d1b3eb579b81949a3e",
+  "integrationRun": 48260372311,
+  "job": 148152429944,
+  "attempt": 1,
+  "status": "success",
+  "artifact": 16263740123,
+  "platform": "Android 15/API 35 x86_64 CI emulator",
+  "downloadedAndInspected": true,
+  "instrumentationTests": 23,
+  "jvmTests": 25,
+  "hostControlledScenarios": 5,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "pythonGateTests": 7,
+  "fixtureServerTests": 8,
+  "annotations": [],
+  "productionCodeChanged": false,
+  "localNodeSuiteRerun": false,
+  "unchangedProductionBaseline": "23663ff18f44f20013e2e2c333e65e1a48777c94",
+  "observedOfflineHoldSeconds": 5.048,
+  "observedTransport": "Wi-Fi / wlan0",
+  "ethernetControlBranchExercised": false,
+  "networkRecovery": {
+    "status": "passed",
+    "scope": "Emulator network loss/restoration, not physical radio handover",
+    "rootResponse": "",
+    "fingerprint": "Android/sdk_phone64_x86_64/emu64x:15/AE3A.240806.019/12368160:userdebug/test-keys",
+    "sdk": "35",
+    "initialSettings": {
+      "wifi": "1",
+      "data": "1"
+    },
+    "before": {
+      "id": 1,
+      "session": "92edfd81-5957-493b-aa04-a1342ed7fbf0",
+      "expectedSha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+      "initialPid": 5024,
+      "pid": 5024,
+      "status": "downloading",
+      "bytes": 147456,
+      "total": 2097196,
+      "running": true,
+      "nextRetry": 0,
+      "notificationsEnabled": true,
+      "notificationPermissionGranted": true,
+      "connectivity": {
+        "default": "100",
+        "networks": [
+          {
+            "id": "100",
+            "interface": "wlan0",
+            "internet": true,
+            "validated": true,
+            "ethernet": false,
+            "wifi": true,
+            "cellular": false
+          }
+        ],
+        "elapsedMs": 130576,
+        "events": [
+          {
+            "kind": "available",
+            "network": "100",
+            "elapsedMs": 128179
+          }
+        ]
+      },
+      "outputExists": false
+    },
+    "controlledEthernetInterfaces": [],
+    "wifiDisable": "",
+    "dataDisable": "",
+    "offline": {
+      "id": 1,
+      "session": "92edfd81-5957-493b-aa04-a1342ed7fbf0",
+      "expectedSha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+      "initialPid": 5024,
+      "pid": 5024,
+      "status": "waiting-network",
+      "bytes": 147456,
+      "total": 2097196,
+      "running": false,
+      "nextRetry": 0,
+      "notificationsEnabled": true,
+      "notificationPermissionGranted": true,
+      "connectivity": {
+        "default": null,
+        "networks": [],
+        "elapsedMs": 130835,
+        "events": [
+          {
+            "kind": "available",
+            "network": "100",
+            "elapsedMs": 128179
+          },
+          {
+            "kind": "lost",
+            "network": "100",
+            "elapsedMs": 130760
+          }
+        ]
+      },
+      "outputExists": false
+    },
+    "heldOffline": {
+      "id": 1,
+      "session": "92edfd81-5957-493b-aa04-a1342ed7fbf0",
+      "expectedSha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+      "initialPid": 5024,
+      "pid": 5024,
+      "status": "waiting-network",
+      "bytes": 147456,
+      "total": 2097196,
+      "running": false,
+      "nextRetry": 0,
+      "notificationsEnabled": true,
+      "notificationPermissionGranted": true,
+      "connectivity": {
+        "default": null,
+        "networks": [],
+        "elapsedMs": 135883,
+        "events": [
+          {
+            "kind": "available",
+            "network": "100",
+            "elapsedMs": 128179
+          },
+          {
+            "kind": "lost",
+            "network": "100",
+            "elapsedMs": 130760
+          }
+        ]
+      },
+      "outputExists": false
+    },
+    "offlineRequestCounts": [
+      1,
+      1
+    ],
+    "after": {
+      "id": 1,
+      "session": "92edfd81-5957-493b-aa04-a1342ed7fbf0",
+      "expectedSha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+      "initialPid": 5024,
+      "pid": 5024,
+      "status": "completed",
+      "bytes": 2097196,
+      "total": 2097196,
+      "running": false,
+      "nextRetry": 0,
+      "notificationsEnabled": true,
+      "notificationPermissionGranted": true,
+      "connectivity": {
+        "default": "101",
+        "networks": [
+          {
+            "id": "101",
+            "interface": "wlan0",
+            "internet": true,
+            "validated": true,
+            "ethernet": false,
+            "wifi": true,
+            "cellular": false
+          }
+        ],
+        "elapsedMs": 141730,
+        "events": [
+          {
+            "kind": "available",
+            "network": "100",
+            "elapsedMs": 128179
+          },
+          {
+            "kind": "lost",
+            "network": "100",
+            "elapsedMs": 130760
+          },
+          {
+            "kind": "available",
+            "network": "101",
+            "elapsedMs": 139954
+          }
+        ]
+      },
+      "outputExists": true,
+      "sha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+      "mediaValidated": true,
+      "partRemoved": true,
+      "requests": [
+        {
+          "range": null,
+          "ifRange": null,
+          "at": 335.765909089
+        },
+        {
+          "range": "bytes=147456-",
+          "ifRange": "\"fixture-v1\"",
+          "at": 347.245763319,
+          "lastChunkAt": 347.24729777
+        }
+      ]
+    },
+    "restoredSettings": {
+      "wifi_on": "1",
+      "mobile_data": "1"
+    },
+    "restorationErrors": []
+  },
+  "priorHostResults": [
+    {
+      "scenario": "long-retry",
+      "status": "passed"
+    },
+    {
+      "scenario": "stop-requeue",
+      "status": "passed"
+    },
+    {
+      "scenario": "notification-denied",
+      "status": "passed"
+    }
+  ],
+  "processRecovery": {
+    "status": "passed",
+    "oldPid": 2138,
+    "newPid": 2256
+  },
+  "normalCiRun": 48260372470,
+  "normalCiStatusAtCheckpoint": "pending",
+  "notEstablished": [
+    "physical Wi-Fi/cellular radio handover",
+    "Ethernet link control (no active Ethernet interface in this run)",
+    "Android 16 runtime behavior",
+    "screen-off/Doze and large-transfer background quotas",
+    "automatic recovery after process death without foreground intervention",
+    "reboot and user force-stop acceptance",
+    "background source expiry/extractor refresh",
+    "live YouTube extraction or playback",
+    "audible output or independent export receipt",
+    "physical Samsung or Waydroid acceptance"
+  ],
+  "phaseComplete": false
+}
