@@ -1,6 +1,6 @@
 # UVid: Kotlin and Jetpack Compose assessment for the existing Vyde application
 
-Evidence date: 7 December 2026, Africa/Kampala. Vyde source inspected: `2266de1d3fcbc143afd970ac0674d37a720cee48`; tested production recovery source: `ed75c7d93b038fb4834abb258c7a19f9010bd415`. This is a proposed architecture and migration programme, not an implemented replacement or approval to switch the production engine.
+Initial evidence date: 7 December 2026, Africa/Kampala. Updated 9 December with the native-core follow-up below. Vyde source inspected: `2266de1d3fcbc143afd970ac0674d37a720cee48`; tested production recovery source: `ed75c7d93b038fb4834abb258c7a19f9010bd415`. This is a proposed architecture and migration programme, not an implemented replacement or approval to switch the production engine.
 
 ## 1. Conclusion and recommendation
 
@@ -40,6 +40,8 @@ Android distinguishes application ID from namespace. A different application ID 
 - **Proposed/inferred:** architecture, reuse strategy and likely tradeoffs requiring a prototype.
 - **Unknown:** measurements, device behavior or compatibility not established by the inspected evidence.
 
+The supplied Google redirect URL did not resolve in the research tool. This assessment uses the directly linked primary Android documentation; it does not attribute unseen content to that redirect.
+
 No Compose UVid app was built, installed, benchmarked or used to play YouTube during this assessment. No local Android build or device command was run. All proposed Android compilation/testing remains in GitHub Actions. A previous owner report established video/caption playback in a Vyde Waydroid build, not a native UVid implementation or complete release acceptance.
 
 The older [product architecture overview](VYDE_ARCHITECTURE.md) includes broad product/feature descriptions. Those descriptions are not evidence that every capability works. This assessment uses source and executed reports instead of treating vision statements, dependency installation or successful packaging as runtime proof.
@@ -72,7 +74,11 @@ Links are repository-relative for review. The baseline commit above makes the in
 
 The evidence includes checkpointed HTTPS transfer, validator/range safety, publication, generated AAC processing, actual process kill followed by explicit foreground recovery, actual scheduler stop/requeue, long Retry-After recovery and pause-past-deadline protection. The standalone 40-second Retry-After was serviced after **70.514 seconds**; this is not an exact-delivery promise.
 
-These controlled generated-media tests do not establish live YouTube reliability, audible playback, notification-denial behavior, real interface switching, large-transfer background quotas, reboot or physical-device acceptance. Native UVid does not inherit broader acceptance simply by reusing these classes.
+Those batch-29 generated-media tests did not establish live YouTube reliability, audible playback, notification-denial behavior, real interface switching, large-transfer background quotas, reboot or physical-device acceptance. Native UVid does not inherit broader acceptance simply by reusing these classes.
+
+### Native-core follow-up: 9 December
+
+[Run 48255516271](https://github.com/mugmarp/Vyde/actions/runs/48255516271), source `23663ff`, subsequently passed 23 connected Android cases, 25 JVM cases and four host scenarios. Downloaded artifact 16260903054 verifies a 15.398-second transfer with notification permission denied, the actual posted Pause action and completion-notification behavior. [Source-bound evidence](audit-evidence/2026-12-09-batch30.json). This expands the reusable core's controlled qualification; it is not a Compose/UVid build or performance result. Any future prototype should start from the latest qualified core, not copy an older snapshot that omits these fixes.
 
 ## 4. What would change, and what could be reused
 

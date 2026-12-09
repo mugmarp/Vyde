@@ -1,6 +1,6 @@
 # ADR-006: Persistent Android downloads and safe network recovery
 
-Date: 5 December 2026. Updated: 7 December 2026. Status: controlled API-35 integration verified; full Android runtime acceptance pending.
+Date: 5 December 2026. Updated: 9 December 2026. Status: controlled API-35 integration verified; full Android runtime acceptance pending.
 
 ## Problem and decision
 
@@ -36,7 +36,7 @@ The standalone 40-second retry was delivered after 70.514 seconds, without an ea
 - This service handles a single media input and existing AAC demux. Paired-track HD merge, SABR/UMP transfer, MP3 transcoding, offline caption sidecars and export acceptance are separate capabilities, not delivered by durability alone.
 - UIDT requires a visible user action and a job notification. Initial scheduling failure is visible as paused with Resume instructions. Recovery scheduling refusal preserves the existing pending job/state. Neither path claims a worker started.
 - Regular-job time limits and quotas, including recovery on Android 14+, need explicit large-transfer/background acceptance or an evaluated foreground-service fallback before equivalent background guarantees.
-- No Android phone or running Waydroid is currently available. Screen-off, notification permission behavior, reboot, OS stop, Wi-Fi/mobile switching, low storage and actual offline playback/export remain runtime gates.
+- No Android phone or running Waydroid is currently available. Controlled API-35 scheduler stop/requeue, denied notification permission, posted Pause and completion-notification cases are verified in [batch 30](../audit-evidence/2026-12-09-batch30.json). Physical interaction, remaining notification/channel controls, screen-off, reboot, Wi-Fi/mobile switching, low storage and actual offline playback/export remain runtime gates.
 
 ## Verification
 
@@ -51,3 +51,8 @@ Neither a passing JVM suite nor APK compilation proves JobScheduler lifecycle be
 - [HTTP validators, Range and If-Range](https://httpwg.org/specs/rfc9110.html)
 
 [Runtime recovery acceptance procedure](../testing/ANDROID_DOWNLOAD_RECOVERY.md) separates the pending Android checks from executed automated tests.
+
+
+## Notification lifecycle refinement
+
+Source `23663ff` guards queued updates by run/state ownership. Ongoing notices use Android's REMOVE end policy so progress cannot remain attached after job end; terminal notices use DETACH. App-side stopped-work cleanup supplements framework removal and preserves newly running ownership. This avoids relying solely on direct cancellation while Android still protects an active UIDT notice. API-35 tests verify the posted Pause action, completion retention and a permission-denied transfer lasting beyond the ten-second notification deadline. They do not establish every notification action, channel setting or physical drawer interaction.

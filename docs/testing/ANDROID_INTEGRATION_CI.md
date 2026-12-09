@@ -23,7 +23,7 @@ The positive media fixture is generated PCM WAV, read through Android MediaExtra
 
 ## Evidence gate
 
-`scripts/ci/verify_android_integration.py` requires all three connected suites: eight distinct journal/publication cases, four worker/audio cases and six live HTTPS cases, with no failure/error/skip. Missing results or NO-SOURCE cannot pass. Three Python tests exercise this report gate, including negative fixtures. XML, HTML and source identity are archived in `vyde-android-integration-<attempt>` for new runs; Gradle/instrumentation failure details also remain in workflow logs.
+`scripts/ci/verify_android_integration.py` requires all three connected suites: eight distinct journal/publication cases, four worker/audio cases and eleven live HTTPS/control cases, with no failure/error/skip. Missing results or NO-SOURCE cannot pass. Six Python tests exercise this report gate, including negative fixtures. XML, HTML and source identity are archived in `vyde-android-integration-<attempt>` for new runs; Gradle/instrumentation failure details also remain in workflow logs.
 
 A dependency-download failure is an infrastructure failure, not an executed test. The first attempt encountered Maven Central HTTP 429 for listenablefuture; all Android execution steps were skipped. A retry must succeed and its XML be inspected before recording any integration pass.
 
@@ -42,7 +42,7 @@ The integration job compiles only its x86_64 emulator ABI. Ordinary APK ABI conf
 
 ## Still outside current coverage
 
-SQLite close/reopen is not an actual killed/restarted process. The original worker/audio cases process complete saved inputs; the live HTTPS suite exercises actual bodies against a controlled server. Granted notification permission does not establish denial or delivery/control behavior. The suite does not prove mid-conversion cancellation, mixed A/V input handling, background source resolution, actual network-interface loss/switching, reboot/force-stop, audible playback or export receipt. Subsequent integration slices and the runtime recovery matrix must cover these separately. CI emulator results do not replace physical Samsung lifecycle/codec acceptance.
+SQLite close/reopen is not an actual killed/restarted process. The original worker/audio cases process complete saved inputs; the live HTTPS suite exercises actual bodies against a controlled server. The original worker/audio cases grant notification permission; denial and control behavior require the separate notification cases below. The suite does not prove mid-conversion cancellation, mixed A/V input handling, background source resolution, actual network-interface loss/switching, reboot/force-stop, audible playback or export receipt. Subsequent integration slices and the runtime recovery matrix must cover these separately. CI emulator results do not replace physical Samsung lifecycle/codec acceptance.
 
 ## Verified first execution
 
@@ -53,7 +53,7 @@ Source `ecefbd4e7650cf65f3eaefd7fba8300b81417299`, run 47637834416 **attempt 2**
 Run [47639392391](https://github.com/mugmarp/Vyde/actions/runs/47639392391), source `46fce8e0a4b2907d8f6f666f10001a26487adc22`, passed all **12 connected tests**, with no failures/errors/skips. Artifact [15983049114](https://github.com/mugmarp/Vyde/actions/runs/47639392391/artifacts/15983049114) was downloaded and its XML, source identity and new test names inspected. It also includes logcat and JobScheduler diagnostics. Ordinary APK workflow 47639392266 remains pending at this checkpoint; this test-only change does not claim a new functional app release.
 
 
-## Six live HTTPS worker cases
+## Six initial live HTTPS worker cases
 
 Introduced in `84c96f7`, with the bounded retry fix in `1942466`. These cases use the production enqueue, UIDT scheduling, transfer, journal and publication path against a controlled TLS server on the Actions host:
 
@@ -106,3 +106,19 @@ Large-transfer background quotas, Doze/screen-off, denied notifications, actual 
 
 
 Verified scheduler-recovery execution: [run 47847125187](https://github.com/mugmarp/Vyde/actions/runs/47847125187), source `ed75c7d`, artifact **16070564436**. Downloaded reports contain 21 connected tests and 25 JVM tests with zero failures/errors/skips, plus all three host scenarios. The standalone long retry occurred after 70.514 seconds against a 40-second Retry-After; the OS-stop case resumed from byte 286,720. The pause guard passed after waiting beyond the deadline. Source identity, full-file hashes/media validation and partial-file cleanup were inspected. [Machine evidence](../audit-evidence/2026-12-07-batch29.json).
+
+
+## Notification lifecycle and denied permission
+
+Source `23663ff` adds two connected cases and one standalone scenario. The current required totals are 23 connected cases, 25 JVM cases and four host scenarios (SIGKILL, long retry, scheduler stop and denied notifications). Current host scenarios run before instrumentation, in separately reset disposable target data. These required counts do not themselves assert a passing execution.
+
+The connected Pause case obtains the notification posted by the real worker, sends its actual Pause PendingIntent through Android, and requires durable paused state, worker shutdown, notification disappearance, one HTTP request and no published output. This exercises the action/receiver path without claiming a physical notification-drawer gesture test.
+
+The completed-notification case requires the Ready offline notice to remain after asynchronous job end, without ongoing-progress or Pause controls. Ongoing notices use JobService's REMOVE end policy; terminal notices use DETACH. Queued notification updates check run/state ownership, and stopped-work cleanup avoids cancelling a newly running attempt. [JobService end policies](https://developer.android.com/reference/android/app/job/JobService), [Android's active-UIDT cancellation guard](https://github.com/aosp-mirror/platform_frameworks_base/blob/android-15.0.0_r1/services/core/java/com/android/server/notification/NotificationManagerService.java).
+
+The standalone case revokes POST_NOTIFICATIONS before app launch and records both permission denial and disabled-notifications state before and after download. A generated HTTPS WAV body is throttled for more than twelve seconds, and server request/final-chunk timestamps must prove that interval. Completion requires full-file hash, Android media validation and removal of the partial file. Running past UIDT's ten-second notification deadline prevents a short successful job from masking missing notification registration. It does not prove drawer visibility while permission is denied.
+
+Notification-channel disablement, every open/resume action, repeated permission toggles, real network transitions, screen-off/quota behavior and physical-device interaction remain separate qualifications. No new Compose app or package identity is introduced by these native fixes.
+
+
+Verified notification execution: [run 48255516271](https://github.com/mugmarp/Vyde/actions/runs/48255516271), source `23663ff`, artifact **16260903054**. Downloaded XML contains 23 connected cases and 25 JVM cases without failures/errors/skips; all four host scenarios passed. The denied-permission body interval was 15.398 seconds and permission remained denied throughout the observed endpoints; media hash/validation/cleanup passed. The actual posted Pause PendingIntent case and completed-notification retention case passed. Captured logcat contains no new native notification-warning messages, and CI annotations are empty. [Machine evidence](../audit-evidence/2026-12-09-batch30.json).

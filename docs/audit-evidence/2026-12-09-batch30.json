@@ -1,0 +1,125 @@
+{
+  "date": "2026-12-09",
+  "sourceCommit": "23663ff18f44f20013e2e2c333e65e1a48777c94",
+  "integrationRun": 48255516271,
+  "job": 148136135107,
+  "attempt": 1,
+  "status": "success",
+  "artifact": 16260903054,
+  "platform": "Android 15/API 35 x86_64 CI emulator",
+  "downloadedAndInspected": true,
+  "instrumentationTests": 23,
+  "jvmTests": 25,
+  "hostControlledScenarios": 4,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "nodeTests": 342,
+  "pythonGateTests": 6,
+  "fixtureServerTests": 7,
+  "annotations": [],
+  "nativeNotificationWarningsInCapturedLogcat": 0,
+  "newConnectedCases": [
+    {
+      "name": "notificationPauseActionStopsWorkerAndDismissesProgress",
+      "classname": "com.vyde.media.download.LiveTransferIntegrationTest",
+      "time": "2.535"
+    },
+    {
+      "name": "completedNotificationRemainsWithoutOngoingProgressOrPause",
+      "classname": "com.vyde.media.download.LiveTransferIntegrationTest",
+      "time": "9.935"
+    }
+  ],
+  "deniedBodyIntervalSeconds": 15.398211747000005,
+  "notificationDeniedScenario": {
+    "scenario": "notification-denied",
+    "status": "passed",
+    "before": {
+      "id": 1,
+      "session": "5ca8a204-1338-4410-b8ee-b0f7855efdda",
+      "expectedSha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+      "initialPid": 4494,
+      "pid": 4494,
+      "status": "downloading",
+      "bytes": 147456,
+      "total": 2097196,
+      "running": true,
+      "nextRetry": 0,
+      "notificationsEnabled": false,
+      "notificationPermissionGranted": false
+    },
+    "after": {
+      "id": 1,
+      "session": "5ca8a204-1338-4410-b8ee-b0f7855efdda",
+      "expectedSha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+      "initialPid": 4494,
+      "pid": 4494,
+      "status": "completed",
+      "bytes": 2097196,
+      "total": 2097196,
+      "running": false,
+      "nextRetry": 0,
+      "notificationsEnabled": false,
+      "notificationPermissionGranted": false,
+      "sha256": "6f1d5da6309fbf52139bda2256215c54af295a66ebe4547f2ef29114ede0cc41",
+      "mediaValidated": true,
+      "partRemoved": true,
+      "requests": [
+        {
+          "range": null,
+          "ifRange": null,
+          "at": 491.12989345,
+          "lastChunkAt": 506.528105197
+        }
+      ]
+    },
+    "stopOutput": null
+  },
+  "otherStandaloneScenarios": [
+    {
+      "scenario": "long-retry",
+      "status": "passed"
+    },
+    {
+      "scenario": "stop-requeue",
+      "status": "passed"
+    }
+  ],
+  "processRecovery": {
+    "status": "passed",
+    "oldPid": 2197,
+    "newPid": 2310,
+    "durableBytes": 286720,
+    "reopenedBytes": 286720
+  },
+  "replacedRun": {
+    "run": 48254931444,
+    "source": "2fb80bd",
+    "status": "cancelled",
+    "reason": "Replaced before acceptance with framework-owned removal policy and completion-notification coverage"
+  },
+  "uvidAssessment": {
+    "document": "docs/UVID_KOTLIN_COMPOSE_FEASIBILITY_AND_MIGRATION.md",
+    "initialCommit": "6d15d4f",
+    "proposedName": "UVid",
+    "proposedApplicationId": "io.github.mugmarp.uvid",
+    "appCreatedOrRenamed": false
+  },
+  "normalCiRun": 48255516068,
+  "normalCiStatusAtCheckpoint": "pending",
+  "notEstablished": [
+    "notification-drawer gestures on a physical device",
+    "all open/resume/channel/permission-toggle notification behavior",
+    "real network-interface loss or switching",
+    "screen-off/Doze and large-transfer standard-job quotas",
+    "automatic recovery after process kill without foreground intervention",
+    "reboot and user force-stop acceptance",
+    "background expired-source extraction",
+    "live YouTube extraction or playback",
+    "audible output and independent export receipt",
+    "physical Samsung or Waydroid acceptance",
+    "a Kotlin Compose UVid application or performance gain"
+  ],
+  "phaseComplete": false
+}
