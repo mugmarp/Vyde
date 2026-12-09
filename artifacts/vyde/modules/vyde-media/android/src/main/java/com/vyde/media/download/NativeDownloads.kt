@@ -1,5 +1,6 @@
 package com.vyde.media.download
 
+import android.app.NotificationManager
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ComponentName
@@ -100,7 +101,7 @@ class NativeDownloads private constructor(private val context: Context) {
         clearing = true; acquired = true; store.advanceEpoch()
         store.rows().also { items -> items.forEach { row -> lock(row.name).withLock { store.state(row.id, "cancelled"); running[row.id]?.stop(); scheduler().cancel(schedulerId(row.id)) } } }
       }
-      rows.forEach { row -> awaitStopped(row.id); lock(row.name).withLock { cleanup(row); store.remove(row.id) } }
+      rows.forEach { row -> awaitStopped(row.id); lock(row.name).withLock { cleanup(row); store.remove(row.id) }; dismissStoppedNotification(row.id) }
     } finally { if (acquired) operations.withLock { clearing = false } }
   }
   private fun cleanup(row: DownloadRow) {
@@ -112,8 +113,22 @@ class NativeDownloads private constructor(private val context: Context) {
       if (store.row(id)?.status !in listOf("completed", "cancelled")) store.state(id, "paused")
       running[id]?.stop(); scheduler().cancel(schedulerId(id))
     }
+    dismissStoppedNotification(id)
   }
-  fun pause(id: Int) { requestPause(id); awaitStopped(id) }
+  fun pause(id: Int) { requestPause(id); awaitStopped(id); dismissStoppedNotification(id) }
+  internal fun dismissStoppedNotification(id: Int) {
+    if (Build.VERSION.SDK_INT < 34) return
+    fun dismiss() {
+      try { context.getSystemService(NotificationManager::class.java).cancel(900000 + id) }
+      catch (_: Exception) { android.util.Log.w("VydeDownload", "Could not dismiss stopped download notification") }
+    }
+    val row = store.row(id)
+    if (row == null) { if (running[id] == null) dismiss(); return }
+    lock(row.name).withLock {
+      val latest = store.row(id)
+      if (running[id] == null && (latest == null || latest.status in listOf("paused", "cancelled", "queued", "waiting-network"))) dismiss()
+    }
+  }
   private fun awaitStopped(id: Int) { check(running[id]?.done?.await(30, TimeUnit.SECONDS) != false) { "Download is still stopping. Retry shortly." } }
   fun resume(id: Int) {
     val row = requireNotNull(store.row(id)) { "Download no longer exists." }
@@ -146,6 +161,7 @@ class NativeDownloads private constructor(private val context: Context) {
     lock(name).withLock { store.state(row.id, "cancelled"); running[row.id]?.stop(); scheduler().cancel(schedulerId(row.id)) }
     awaitStopped(row.id)
     lock(name).withLock { cleanup(row); store.remove(row.id) }
+    dismissStoppedNotification(row.id)
   }
   internal fun recoverPublication(id: Int, active: () -> Boolean = { true }): Boolean {
     val row = store.row(id) ?: return false

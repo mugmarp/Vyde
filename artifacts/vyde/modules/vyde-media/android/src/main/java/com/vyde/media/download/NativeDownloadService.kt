@@ -130,6 +130,7 @@ class NativeDownloadService : JobService() {
         retry = false
       } finally {
         work.thread = null; downloads.running.remove(id, work); work.done.countDown(); Thread.interrupted()
+        main.post { downloads.dismissStoppedNotification(id) }
         if (!work.osStopped) main.post {
           android.util.Log.i("VydeDownload", "job=$id wantsReschedule=$retry")
           jobFinished(params, retry)
@@ -158,6 +159,7 @@ class NativeDownloadService : JobService() {
   }
   private fun notify(params: JobParameters, row: DownloadRow, text: String, ongoing: Boolean) {
     if (Build.VERSION.SDK_INT < 34) return
+    val owner = downloads.store.row(row.id) ?: return
     val manager = getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(NotificationChannel("vyde-downloads", "Downloads", NotificationManager.IMPORTANCE_LOW))
     val open = packageManager.getLaunchIntentForPackage(packageName) ?: return
@@ -167,7 +169,14 @@ class NativeDownloadService : JobService() {
       .setContentTitle(row.data.optJSONObject("catalogue")?.optString("title")?.take(120) ?: "Vyde download")
       .setContentText(text).setContentIntent(intent).setOngoing(ongoing)
       .apply { if (ongoing) addAction(Notification.Action.Builder(null, "Pause", pause).build()) }.build()
-    main.post { try { setNotification(params, 900000 + row.id, notification, JOB_END_NOTIFICATION_POLICY_DETACH) } catch (_: Exception) {} }
+    main.post {
+      downloads.lock(row.name).withLockValue {
+        val latest = downloads.store.row(row.id) ?: return@withLockValue
+        if (latest.run != owner.run || latest.status != owner.status) return@withLockValue
+        if (ongoing && latest.status !in listOf("queued", "downloading", "retrying", "processing", "publishing", "waiting-network")) return@withLockValue
+        try { setNotification(params, 900000 + row.id, notification, JOB_END_NOTIFICATION_POLICY_DETACH) } catch (_: Exception) {}
+      }
+    }
   }
   companion object { private val executor = Executors.newCachedThreadPool() }
 }

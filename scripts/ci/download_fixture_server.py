@@ -45,7 +45,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header('Content-Type', 'application/json')
             self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
             return
-        if len(pieces) != 3 or pieces[0] != 'media' or pieces[1] not in ('drop', 'slow', 'ignore', 'change', 'retry-after'):
+        if len(pieces) != 3 or pieces[0] != 'media' or pieces[1] not in ('drop', 'slow', 'ignore', 'change', 'retry-after', 'notification'):
             self.send_error(404); return
         mode, session = pieces[1:]
         with LOCK:
@@ -82,9 +82,12 @@ class Handler(BaseHTTPRequestHandler):
         limit = len(body) // 2 if mode == 'drop' and number == 1 else len(body)
         try:
             for offset in range(start, limit, 8192):
+                if offset + 8192 >= len(body):
+                    with LOCK:
+                        state['requests'][number - 1]['lastChunkAt'] = time.monotonic()
                 self.wfile.write(body[offset:min(offset + 8192, limit)]); self.wfile.flush()
                 if number == 1:
-                    time.sleep(0.03)
+                    time.sleep(0.06 if mode == 'notification' else 0.03)
             if mode == 'drop' and number == 1:
                 self.connection.shutdown(socket.SHUT_RDWR); self.connection.close(); self.close_connection = True
         except (BrokenPipeError, ConnectionResetError, ssl.SSLError, OSError):

@@ -2,6 +2,8 @@ package com.vyde.media.download
 
 import android.Manifest
 import android.app.Activity
+import android.app.Notification
+import android.app.NotificationManager
 import android.app.job.JobScheduler
 import android.app.job.JobParameters
 import android.os.ParcelFileDescriptor
@@ -188,6 +190,25 @@ class LiveTransferIntegrationTest {
     val requests = json("/state/${transfer.session}").getJSONArray("requests")
     assertTrue(requests.length() >= 3); assertFalse(requests.getJSONObject(1).isNull("range"))
     assertTrue(requests.getJSONObject(2).isNull("range"))
+  }
+  @Test fun notificationPauseActionStopsWorkerAndDismissesProgress() {
+    val transfer = start("slow"); checkpoint(transfer.id)
+    val manager = context.getSystemService(NotificationManager::class.java)
+    fun current() = manager.activeNotifications.firstOrNull { it.id == 900000 + transfer.id }?.notification
+    val shownBy = SystemClock.elapsedRealtime() + 5000
+    while (current()?.actions?.any { it.title.toString() == "Pause" } != true) {
+      check(SystemClock.elapsedRealtime() < shownBy) { "No posted Pause action" }; SystemClock.sleep(25)
+    }
+    val notification = requireNotNull(current())
+    assertTrue(notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
+    requireNotNull(notification.actions?.firstOrNull { it.title.toString() == "Pause" }).actionIntent.send()
+    val stoppedBy = SystemClock.elapsedRealtime() + 10000
+    while (requireNotNull(downloads.store.row(transfer.id)).status != "paused" || downloads.running[transfer.id] != null || current() != null) {
+      check(SystemClock.elapsedRealtime() < stoppedBy) { "Pause action left active work or a stale notification" }; SystemClock.sleep(25)
+    }
+    val row = requireNotNull(downloads.store.row(transfer.id))
+    assertTrue(row.checkpoint.bytes > 0); assertFalse(downloads.store.output(row).exists())
+    assertEquals(1, json("/state/${transfer.session}").getJSONArray("requests").length())
   }
   @Test fun removeStopsLiveWorkerAndDeletesOwnedFiles() {
     val transfer = start("slow"); val row = checkpoint(transfer.id)

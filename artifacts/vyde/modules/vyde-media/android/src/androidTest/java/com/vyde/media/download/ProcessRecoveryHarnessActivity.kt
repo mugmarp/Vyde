@@ -1,6 +1,9 @@
 package com.vyde.media.download
 
+import android.Manifest
 import android.app.Activity
+import android.app.NotificationManager
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Process
 import android.os.SystemClock
@@ -42,11 +45,11 @@ class ProcessRecoveryHarnessActivity : Activity() {
       val downloads = NativeDownloads.get(this)
       val identityFile = File(filesDir, "process-recovery-identity.json")
       val identity: JSONObject
-      if (command in listOf("start", "long-retry", "stop-requeue")) {
+      if (command in listOf("start", "long-retry", "stop-requeue", "notification-denied")) {
         check(!identityFile.exists()) { "Start command must not reset a recreated process" }
         downloads.clearAll()
         val info = json("/info"); val session = UUID.randomUUID().toString()
-        val mode = if (command == "long-retry") "retry-after" else "slow"
+        val mode = when (command) { "long-retry" -> "retry-after"; "notification-denied" -> "notification"; else -> "slow" }
         val result = downloads.enqueue(mapOf<String, Any?>(
           "videoId" to "abcdefghijk", "fileName" to "process-$session.wav",
           "uri" to "$base/media/$mode/$session", "expectedBytes" to info.getLong("size"),
@@ -72,6 +75,8 @@ class ProcessRecoveryHarnessActivity : Activity() {
         val snapshot = JSONObject(identity.toString()).put("pid", Process.myPid()).put("status", row.status)
           .put("bytes", row.checkpoint.bytes).put("total", row.checkpoint.total)
           .put("running", downloads.running[row.id] != null).put("nextRetry", row.nextRetry)
+          .put("notificationsEnabled", getSystemService(NotificationManager::class.java).areNotificationsEnabled())
+          .put("notificationPermissionGranted", checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
         check(row.status !in listOf("failed", "needs-source", "cancelled", "paused")) { "Recovery stopped: ${row.status}: ${row.error}" }
         if (command != "start" && row.status == "completed" && downloads.running[row.id] == null) {
           val output = downloads.store.output(row)

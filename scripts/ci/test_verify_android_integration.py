@@ -8,7 +8,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name('verify_android_integration.py').resolve()
 
 class ReportGateTest(unittest.TestCase):
-    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False, worker_count=4, live_count=9, recovery_override=None, missing_recovery=False, missing_scheduler=False):
+    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False, worker_count=4, live_count=10, recovery_override=None, missing_recovery=False, missing_scheduler=False, notification_override=None):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'artifacts/vyde/modules/vyde-media/android/build/outputs/androidTest-results/connected'
             root.mkdir(parents=True)
@@ -31,6 +31,14 @@ class ReportGateTest(unittest.TestCase):
                           "after": {"sha256": "expected", "mediaValidated": True, "partRemoved": True,
                                     "requests": [{"range": None, "at": 0}, {"range": "bytes=300-", "ifRange": '\"fixture-v1\"', "at": 40}]}}
                          for mode in ("long-retry", "stop-requeue")]
+            denied = {"scenario": "notification-denied", "status": "passed", "stopOutput": None,
+                      "before": {"expectedSha256": "expected", "notificationPermissionGranted": False, "notificationsEnabled": False},
+                      "after": {"sha256": "expected", "mediaValidated": True, "partRemoved": True,
+                                "notificationPermissionGranted": False, "notificationsEnabled": False,
+                                "requests": [{"range": None, "at": 0, "lastChunkAt": 15}]}}
+            if notification_override:
+                notification_override(denied)
+            scheduler.append(denied)
             if not missing_scheduler:
                 (evidence / 'scheduler-host-scenarios.json').write_text(json.dumps(scheduler))
             return subprocess.run([sys.executable, str(SCRIPT)], cwd=directory, capture_output=True, text=True)
@@ -39,7 +47,7 @@ class ReportGateTest(unittest.TestCase):
         self.assertEqual(self.run_gate().returncode, 0)
 
     def test_missing_short_or_wrong_suite_fails(self):
-        for options in [dict(missing=True), dict(count=7), dict(classname='OtherTest'), dict(worker_count=0), dict(worker_count=3), dict(live_count=0), dict(live_count=8)]:
+        for options in [dict(missing=True), dict(count=7), dict(classname='OtherTest'), dict(worker_count=0), dict(worker_count=3), dict(live_count=0), dict(live_count=9)]:
             with self.subTest(options=options):
                 self.assertNotEqual(self.run_gate(**options).returncode, 0)
 
@@ -58,3 +66,8 @@ class ReportGateTest(unittest.TestCase):
 
     def test_missing_scheduler_results_fails(self):
         self.assertNotEqual(self.run_gate(missing_scheduler=True).returncode, 0)
+
+    def test_granted_or_short_notification_scenario_fails(self):
+        self.assertNotEqual(self.run_gate(notification_override=lambda r: r["before"].update(notificationPermissionGranted=True)).returncode, 0)
+        self.assertNotEqual(self.run_gate(notification_override=lambda r: r["after"].update(notificationsEnabled=True)).returncode, 0)
+        self.assertNotEqual(self.run_gate(notification_override=lambda r: r["after"]["requests"][0].update(lastChunkAt=1)).returncode, 0)

@@ -67,3 +67,9 @@ class FixtureServerTest(unittest.TestCase):
         self.assertEqual(code, 200); self.assertEqual(body, fixture.PAYLOADS[0])
         requests = fixture.SESSIONS['delayed']['requests']
         self.assertEqual(len(requests), 2); self.assertGreaterEqual(requests[1]['at'], requests[0]['at'])
+
+    def test_notification_fixture_is_complete_and_records_final_chunk_time(self):
+        code, _, body = self.request('/media/notification/permission')
+        self.assertEqual(code, 200); self.assertEqual(body, fixture.PAYLOADS[0])
+        request = fixture.SESSIONS['permission']['requests'][0]
+        self.assertGreaterEqual(request['lastChunkAt'], request['at'])

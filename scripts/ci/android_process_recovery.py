@@ -81,29 +81,36 @@ def main():
 def scheduler_scenarios(root):
     results = []
     evidence = root / 'integration-evidence/scheduler-host-scenarios.json'
-    for command in ('long-retry', 'stop-requeue'):
-        # Exact disposable test-package reset: the two scenarios share no journal/session.
+    for command in ('long-retry', 'stop-requeue', 'notification-denied'):
+        # Exact disposable test-package reset: the scenarios share no journal/session.
         assert adb('shell', 'pm', 'clear', PACKAGE) == 'Success'
-        adb('shell', 'pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS')
+        adb('shell', 'pm', 'revoke' if command == 'notification-denied' else 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS')
         adb('shell', 'am', 'start', '-W', '-n', ACTIVITY, '--es', 'command', command)
         try:
             if command == 'long-retry':
                 before = wait_for(lambda s: s.get('status') == 'retrying' and not s.get('running'), 30)
                 assert before['nextRetry'] - time.time() * 1000 > 30000
                 stop_output = None
-            else:
+            elif command == 'stop-requeue':
                 before = wait_for(lambda s: s.get('status') == 'downloading' and s.get('bytes', 0) > 0, 30)
                 stop_output = adb('shell', 'cmd', 'jobscheduler', 'stop', '-u', '0', '-n', 'vyde-downloads',
                                   '-s', '7', '-i', '1', PACKAGE, str(710000 + before['id']))
                 assert 'Stopping' in stop_output
+            else:
+                before = wait_for(lambda s: s.get('status') == 'downloading' and s.get('bytes', 0) > 0, 30)
+                assert before['notificationsEnabled'] is False and before['notificationPermissionGranted'] is False
+                stop_output = None
             after = wait_for(lambda s: s.get('status') == 'completed' and s.get('mediaValidated') is True, 190)
             requests = after['requests']
-            assert len(requests) == 2
+            assert len(requests) == (1 if command == 'notification-denied' else 2)
             if command == 'long-retry':
                 assert requests[1]['at'] - requests[0]['at'] >= 39.5
-            else:
+            elif command == 'stop-requeue':
                 assert int(requests[1]['range'][6:-1]) >= before['bytes']
                 assert requests[1]['ifRange'] == '\"fixture-v1\"'
+            else:
+                assert after['notificationsEnabled'] is False and after['notificationPermissionGranted'] is False
+                assert requests[0]['lastChunkAt'] - requests[0]['at'] >= 12
             results.append({'scenario': command, 'status': 'passed', 'before': before, 'after': after, 'stopOutput': stop_output})
             evidence.write_text(json.dumps(results, indent=2) + '\n')
         except Exception as error:
