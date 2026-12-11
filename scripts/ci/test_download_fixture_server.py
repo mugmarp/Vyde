@@ -79,3 +79,9 @@ class FixtureServerTest(unittest.TestCase):
         self.assertEqual(code, 200); self.assertEqual(body, fixture.PAYLOADS[0])
         self.assertEqual(headers['ETag'], '"fixture-v1"')
         self.assertIn('lastChunkAt', fixture.SESSIONS['network-loss']['requests'][0])
+
+    def test_screen_off_fixture_is_large_slow_and_validated(self):
+        code, headers, body = self.request('/media/screen-off/screen-off')
+        self.assertEqual(code, 200); self.assertEqual(body, fixture.PAYLOADS[0])
+        self.assertEqual(headers['ETag'], '"fixture-v1"')
+        self.assertEqual(fixture.SESSIONS['screen-off']['size'], len(body))

@@ -8,7 +8,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name('verify_android_integration.py').resolve()
 
 class ReportGateTest(unittest.TestCase):
-    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False, worker_count=4, live_count=11, recovery_override=None, missing_recovery=False, missing_scheduler=False, notification_override=None, missing_network=False, network_override=None):
+    def run_gate(self, marker='', count=8, classname='com.vyde.media.download.DownloadIntegrationTest', missing=False, worker_count=4, live_count=11, recovery_override=None, missing_recovery=False, missing_scheduler=False, notification_override=None, missing_network=False, network_override=None, missing_screen_off=False, screen_off_override=None):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'artifacts/vyde/modules/vyde-media/android/build/outputs/androidTest-results/connected'
             root.mkdir(parents=True)
@@ -55,6 +55,17 @@ class ReportGateTest(unittest.TestCase):
                 network_override(network)
             if not missing_network:
                 (evidence / 'network-recovery.json').write_text(json.dumps(network))
+            screen_off = {"status": "passed", "restorationErrors": [], "awakeBefore": "Awake",
+                          "wakefulnessAfterSleep": "Asleep", "restoredWakefulness": "Awake",
+                          "screenOffSeconds": 18.2,
+                          "beforeSleep": {"bytes": 16384, "expectedSha256": "expected"},
+                          "advancedWhileAsleep": {"bytes": 600000, "status": "downloading", "running": True, "pid": 100},
+                          "completedWhileAsleep": {"status": "completed", "mediaValidated": True,
+                                                    "partRemoved": True, "sha256": "expected", "pid": 100}}
+            if screen_off_override:
+                screen_off_override(screen_off)
+            if not missing_screen_off:
+                (evidence / 'screen-off-recovery.json').write_text(json.dumps(screen_off))
             return subprocess.run([sys.executable, str(SCRIPT)], cwd=directory, capture_output=True, text=True)
 
     def test_both_complete_suites_pass(self):
@@ -99,3 +110,16 @@ class ReportGateTest(unittest.TestCase):
         for change in mutations:
             with self.subTest(change=change):
                 self.assertNotEqual(self.run_gate(network_override=change).returncode, 0)
+
+    def test_missing_or_unproven_screen_off_recovery_fails(self):
+        self.assertNotEqual(self.run_gate(missing_screen_off=True).returncode, 0)
+        mutations = [lambda s: s.update(restoredWakefulness="Asleep"),
+                     lambda s: s.update(screenOffSeconds=2),
+                     lambda s: s["advancedWhileAsleep"].update(bytes=16384),
+                     lambda s: s["advancedWhileAsleep"].update(running=False),
+                     lambda s: s["completedWhileAsleep"].update(sha256="wrong"),
+                     lambda s: s["completedWhileAsleep"].update(mediaValidated=False),
+                     lambda s: s.update(restorationErrors=["wake failed"])]
+        for change in mutations:
+            with self.subTest(change=change):
+                self.assertNotEqual(self.run_gate(screen_off_override=change).returncode, 0)

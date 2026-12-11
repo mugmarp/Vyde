@@ -25,4 +25,5 @@ curl --silent --fail --cacert "$RUNNER_TEMP/vyde-test-tls/server.crt" --resolve 
 adb logcat -c
 python3 "$repo_root/scripts/ci/android_process_recovery.py"
 python3 "$repo_root/scripts/ci/android_network_recovery.py"
+python3 "$repo_root/scripts/ci/android_screen_off_recovery.py"
 ./gradlew :vyde-media:connectedDebugAndroidTest -PreactNativeArchitectures=x86_64 --no-daemon

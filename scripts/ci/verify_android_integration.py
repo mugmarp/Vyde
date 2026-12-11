@@ -68,3 +68,15 @@ assert after["mediaValidated"] is True and after["partRemoved"] is True and afte
 assert any(e["kind"] == "available" and e["elapsedMs"] > held["connectivity"]["elapsedMs"] for e in after["connectivity"]["events"])
 assert any(r.get("range") and int(r["range"][6:-1]) >= lost["bytes"] and r["ifRange"] == '\"fixture-v1\"' for r in after["requests"][1:])
 print("Verified actual network loss, offline quiescence and validated automatic recovery")
+
+screen_off = json.loads(Path("integration-evidence/screen-off-recovery.json").read_text())
+assert screen_off["status"] == "passed" and screen_off["restorationErrors"] == []
+assert screen_off["awakeBefore"] == "Awake" and screen_off["wakefulnessAfterSleep"] == "Asleep"
+assert screen_off["restoredWakefulness"] == "Awake" and screen_off["screenOffSeconds"] >= 10
+before, advanced, completed = (screen_off[key] for key in ("beforeSleep", "advancedWhileAsleep", "completedWhileAsleep"))
+assert before["bytes"] > 0 and advanced["bytes"] >= before["bytes"] + 524288
+assert advanced["status"] == "downloading" and advanced["running"] is True
+assert completed["status"] == "completed" and completed["mediaValidated"] is True and completed["partRemoved"] is True
+assert completed["sha256"] == before["expectedSha256"]
+assert completed["pid"] == advanced["pid"]
+print("Verified persistent transfer progress and completion with Android reporting Asleep")

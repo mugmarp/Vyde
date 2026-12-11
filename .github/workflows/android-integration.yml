@@ -14,6 +14,7 @@ on:
       - 'scripts/ci/test_download_fixture_server.py'
       - 'scripts/ci/android_process_recovery.py'
       - 'scripts/ci/android_network_recovery.py'
+      - 'scripts/ci/android_screen_off_recovery.py'
 permissions:
   contents: read
 concurrency:

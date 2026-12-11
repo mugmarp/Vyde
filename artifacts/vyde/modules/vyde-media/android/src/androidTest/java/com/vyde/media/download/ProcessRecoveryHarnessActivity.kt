@@ -82,11 +82,11 @@ class ProcessRecoveryHarnessActivity : Activity() {
       val downloads = NativeDownloads.get(this)
       val identityFile = File(filesDir, "process-recovery-identity.json")
       val identity: JSONObject
-      if (command in listOf("start", "long-retry", "stop-requeue", "notification-denied", "network-loss")) {
+      if (command in listOf("start", "long-retry", "stop-requeue", "notification-denied", "network-loss", "screen-off")) {
         check(!identityFile.exists()) { "Start command must not reset a recreated process" }
         downloads.clearAll()
         val info = json("/info"); val session = UUID.randomUUID().toString()
-        val mode = when (command) { "long-retry" -> "retry-after"; "notification-denied" -> "notification"; "network-loss" -> "network"; else -> "slow" }
+        val mode = when (command) { "long-retry" -> "retry-after"; "notification-denied" -> "notification"; "network-loss" -> "network"; "screen-off" -> "screen-off"; else -> "slow" }
         val result = downloads.enqueue(mapOf<String, Any?>(
           "videoId" to "abcdefghijk", "fileName" to "process-$session.wav",
           "uri" to "$base/media/$mode/$session", "expectedBytes" to info.getLong("size"),
