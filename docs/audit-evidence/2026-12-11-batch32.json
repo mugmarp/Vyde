@@ -33,6 +33,32 @@
     "partialFileRemoved": true,
     "displayRestorationErrors": []
   },
+  "appBuildRun": 48796541892,
+  "appBuildConclusion": "success",
+  "apkArtifacts": {
+    "debug": {
+      "id": 16529391162,
+      "sourceCommit": "5dbbc18e510b0db687ccfca5235774be904dce80",
+      "package": "com.vyde.android",
+      "versionName": "1.0.0",
+      "versionCode": "1",
+      "installable": true,
+      "signing": "debug-key",
+      "sha256": "00683d950e9fc70c63fcd83a743ff5132b845a87bd1227a18ada4033dc59fc12"
+    },
+    "release": {
+      "id": 16529876782,
+      "sourceCommit": "5dbbc18e510b0db687ccfca5235774be904dce80",
+      "package": "com.vyde.android",
+      "versionName": "1.0.0",
+      "versionCode": "1",
+      "installable": true,
+      "debuggable": false,
+      "signing": "release-key",
+      "sha256": "63cc87e553bf6a94d444cb7ada93915efb99b9845ba90e57f519ec29ff83b042",
+      "signerCertificateSha256": "72e2ca470b55cfc0f80570e64e82ea5de550e602c637179b712dad3db4a957b6"
+    }
+  },
   "productionCodeChanged": false,
   "dozeOrQuotaTested": false,
   "physicalDeviceTested": false,
